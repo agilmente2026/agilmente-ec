@@ -1118,10 +1118,10 @@ const pieza = (p, X = 0, Y = 0, x = '') => { const m = MUEBLES[p.k]; return `<pa
 function rotulo(r, N, P, u, V, tapado) {                               // nombre y medidas donde menos estorben muebles y puertas
   const I = V.int.get(r.id), W = I.w / u, H = I.h / u, cx = I.x + I.w / 2, cy = I.y + I.h / 2, ancho = (t, f) => t.length * f * .6; let gira = false, f = 13, t = N.n;
   const cabeEn = w => { for (const [a, b] of [[N.n, 13.5], [N.n, 12], [N.s, 12.5], [N.s, 11]]) if (ancho(a, b) < w - 5) { t = a; f = b; return true; } };
-  if (!cabeEn(W)) { if (H > W && cabeEn(H)) gira = true; else return ''; } const med = `${metros(I.w)} × ${metros(I.h)}`, L = gira ? H : W, A = gira ? W : H; if (A < 14) return '';
+  if (!cabeEn(W)) { if (H > W && cabeEn(H)) gira = true; else return ''; } const med = N.falta || `${metros(I.w)} × ${metros(I.h)}`, L = gira ? H : W, A = gira ? W : H; if (A < 14) return '';
   const dos = L > ancho(med, 11.5) * .95 && A > 34, h = (dos ? 31 : 16) * u, w = Math.max(ancho(t, f), dos ? ancho(med, 11.5) : 0) * u, O = P.map(p => { const q = huella(p); return { x: I.x + q.x, y: I.y + q.y, w: q.w, h: q.h }; }).concat(V.filter(v => v.k === 'p' && (v.bajo ? r.id === -1 : v.n[v.hacia] === r.id)).map(barre)); let g = null;
   if (!gira) for (const fy of [0, -.26, .26, -.4, .4]) for (const fx of [0, -.22, .22]) { const x = topa(cx + fx * I.w, I.x + w / 2 + 3 * u, I.x + I.w - w / 2 - 3 * u), y = topa(cy + fy * I.h, I.y + h / 2 + 3 * u, I.y + I.h - h / 2 - 3 * u), c = { x: x - w / 2, y: y - h / 2, w, h }, n = suma(O, o => solape(c, o)) / (w * h) + (tapado ? solape(c, tapado) / (w * h) * 6 : 0) + (Math.abs(fx) + Math.abs(fy)) * .35; if (!g || n < g.n) g = { n, x, y }; }
-  const x = g ? g.x : cx, y = g ? g.y : cy; return `<g class="rot"${gira ? ` transform="rotate(-90 ${n1(x)} ${n1(y)})"` : ''}>` + letra(x, y, esc(t), f, u, 'tn', ` dy="${dos ? '-.12em' : '.36em'}"`) + (dos ? letra(x, y, med, 11.5, u, 'tm', ' dy="1.15em"') : '') + '</g>';
+  const x = g ? g.x : cx, y = g ? g.y : cy; return `<g class="rot"${gira ? ` transform="rotate(-90 ${n1(x)} ${n1(y)})"` : ''}>` + letra(x, y, esc(t), f, u, 'tn', ` dy="${dos ? '-.12em' : '.36em'}"`) + (dos ? letra(x, y, med, 11.5, u, N.falta ? 'tm tf' : 'tm', ' dy="1.15em"') : '') + '</g>';
 }
 /* Escalones, descansos y flecha de recorrido. En la primera planta se corta a media altura, como en un plano. */
 function pintaEscalera(E, S, u, B) {                        // B: lo que hay debajo; ahí no se dibuja el tramo de arriba
