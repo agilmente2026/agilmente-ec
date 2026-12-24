@@ -145,7 +145,11 @@ function desliza(A, zA = z) {
 
 /* ---------- Vista: encuadre, acercamiento y paseo ---------- */
 function marco() {                                             // qué se encuadra en cada paso, con márgenes en píxeles: arriba, derecha, abajo, izquierda
-  const F = P.marco(P.plantas(S).flat()), via = k => S.l[k].t === 'v' ? 34 : 0, m = movil.matches, [T, R, A, I] = tapado(), lado = m ? 14 : S.np > 1 ? 58 : 26, angosto = !m && paso > 1 && cw < 800 ? 38 : 0, mas = ([x, y, w, h, t, r, a, l]) => [x, y, w, h, t + T + angosto, r + R, a + A, l + I];   // angosto: el plano llega a los botones de arriba
+  const F = P.marco(P.plantas(S).flat()), via = k => S.l[k].t === 'v' ? 34 : 0, m = movil.matches, [T, R, A, I] = tapado(), lado = m ? 14 : S.np > 1 ? 58 : 26, mas = ([x, y, w, h, t, r, a, l]) => {
+    t += T; r += R; a += A; l += I;
+    if (!m && paso > 1) { const n = Math.max(w / Math.max(60, cw - l - r), h / Math.max(60, ch - t - a), .28), eje = (cw + l - r) / 2, medio = w / n / 2; if (eje - medio - (paso === 3 ? 52 : 0) < 124 || eje + medio > cw - 176) t = Math.max(t, 72); }   // si el plano llega a las esquinas, empieza debajo de los botones
+    return [x, y, w, h, t, r, a, l];
+  };
   if (modo === 'm') { const r = cuarto(amoblando); return mas([z.x + r.x, z.y + r.y, r.w, r.h, m ? 14 : 40, m ? 18 : lado, m ? 20 : 34, m ? 18 : 34]); }
   if (paso === 3 && F) return mas([z.x + F.x, z.y + F.y, F.w, F.h, m ? 12 : 34, m ? 24 : lado, m ? 58 : 66, m ? 58 : 66]);
   if (paso === 4 && S.np > 1 && F) { const T_ = todas(); return mas([z.x + F.x, z.y + F.y, T_.w, F.h, m ? 14 : 40, m ? vertical.matches ? 16 : 36 : 40, m ? 46 : 60, m ? 16 : 40]); }

@@ -558,6 +558,8 @@ fieldset.tramo+fieldset.tramo{margin-top:0}
 .plano-vivo{--foco:var(--celeste)}
 .pista,.tostada{position:absolute;left:50%;translate:-50% 0;max-width:calc(100% - 28px);border-radius:12px;font-weight:700;font-size:15.5px;line-height:1.35}
 .pista{top:16px;padding:9px 16px;text-align:center;text-wrap:balance;background:var(--celeste);color:var(--noche);pointer-events:none;width:max-content}
+@media(min-width:1000px) and (min-height:521px) and (max-height:699px){#cuentaCasa span{display:none}}     /* portátiles: más alto para las opciones */
+@media(min-width:1000px) and (min-height:521px){.pista{left:14px;top:72px;translate:none;max-width:270px;text-align:left}}
 .tostada{bottom:16px;z-index:2;display:flex;align-items:center;gap:6px 16px;padding:9px 18px;min-height:50px;width:max-content;background:#fff;color:var(--noche);box-shadow:0 8px 26px rgba(8,16,44,.4)}
 .tostada span{flex:1 1 auto;min-width:0}
 .tostada button{flex:none;min-height:44px;padding:0;border:0;background:none;color:var(--marino);font:800 15.5px/1.2 Montserrat,"Segoe UI",sans-serif;text-decoration:underline;text-underline-offset:4px;cursor:pointer;white-space:nowrap}
