@@ -1,0 +1,572 @@
+/* ÁGILMENTE. Pantalla del diseñador de casas. La geometría y el dibujo están en plano.js; el envío y los precios, en app.js. */
+{
+const P = Plano, $ = (s, d = document) => d.querySelector(s), $$ = (s, d = document) => [...d.querySelectorAll(s)];
+const svg = $('#lienzo'), mesa = $('.mesa'), vivo = $('.plano-vivo'), quieto = matchMedia('(prefers-reduced-motion: reduce)'), movil = matchMedia('(max-width:999px),(max-height:520px)'), vertical = matchMedia('(max-width:559px),(max-width:999px) and (min-height:521px)'), panel = $('#panel');   // movil: el plano ocupa toda la pantalla; vertical: el panel sale de abajo
+const g = Object.fromEntries('LHBCMESFT'.split('').map(k => [k, $('#g' + k)])), rayas = $('#rayas');
+const GUARDA = 'agilmente_diseno', ENLACE = 'https://agilmente.org/disenar.html#d', m2 = v => v.toFixed(0), M = P.metros, tope = (v, a, b) => Math.max(a, Math.min(b, v)), coma = v => String(+v.toFixed(1)).replace('.', ',');
+let S, V, G, N, gran, z, avisos = [], lejos = [];             // el diseño y lo que se deduce de él. lejos: cuántos avisos hay en las otras plantas
+let paso = 1, sel = null, modo = null, tocado = false, hist = [], pos = -1;   // sel: { k:'c', id } cuarto, { k:'v', ... } vano, { k:'m', id, i } mueble, { k:'e', e, i } eje, { k:'n', i, j } columna. modo: 'p' o 'v' poniendo un vano, 'm' amoblando
+let vista = { x: 0, y: 0, w: 1000, h: 1000 }, cw = 390, ch = 400, u = 2.5, u0 = 2.5, aMano = false, gesto = null, vuelo = 0;
+const cuarto = id => S.c.find(r => r.id === id), guardado = { lee(k = '') { try { return localStorage.getItem(GUARDA + k); } catch (e) { return null; } }, pon(v, k = '') { try { localStorage.setItem(GUARDA + k, v); } catch (e) {} } };   // '': el diseño actual; '_suyo': si la persona lo tocó; '_anterior': el último que dejó
+const NIVELES = { 1: ['Planta baja'], 2: ['Planta baja', 'Planta alta'], 3: ['Planta baja', 'Segunda planta', 'Tercera planta'] }, nivel = (k, np = S.np) => NIVELES[np][k], minus = t => t[0].toLowerCase() + t.slice(1);
+const junta = L => L.length < 2 ? L.join('') : L.slice(0, -1).join(', ') + ' y ' + L[L.length - 1];
+
+/* ---------- Hoja: el panel del celular, corto o desplegado ---------- */
+const hojas = { base: 'corta', sel: 'corta' }, elegida = () => document.body.classList.contains('elige');
+function hoja(v) {                                             // sin v: aplica el estado que toca según haya algo elegido o no
+  const c = elegida() ? 'sel' : 'base', antes = mesa.dataset.hoja; if (v) hojas[c] = v; const n = hojas[c]; if (n === antes) return; const h0 = panel.offsetHeight; mesa.dataset.hoja = n; $('.panel>[data-p]:not([hidden])').scrollTop = 0;
+  for (const b of $$('[data-act=hoja][aria-expanded]')) b.setAttribute('aria-expanded', n === 'larga'); $('#asa').setAttribute('aria-label', !vertical.matches ? (n === 'baja' ? 'Mostrar los controles' : 'Esconder los controles') : n === 'larga' ? 'Reducir el panel' : 'Más opciones');
+  if (v && vertical.matches && !quieto.matches) { const y = panel.offsetHeight - h0; if (y) panel.animate([{ transform: `translateY(${y}px)` }, { transform: 'none' }], { duration: 220, easing: 'cubic-bezier(.2,.8,.3,1)' }); } if (v && !aMano) encuadra(true); else if (antes === 'larga' && !aMano) requestAnimationFrame(() => { if (!aMano && !gesto) encuadra(true); });
+}
+function elige(si) { mesa.classList.toggle('elige', si); if (elegida() === si) return; document.body.classList.toggle('elige', si); if (si) hojas.sel = 'corta'; else hojas.base = 'corta'; hoja(); }
+{                                                              // el asa: se toca o se jala
+  const a = $('#asa'); let y0 = null, dy = 0, hubo = false;
+  a.addEventListener('pointerdown', e => { if (!vertical.matches) return; y0 = e.clientY; dy = 0; hubo = false; a.setPointerCapture(e.pointerId); });
+  a.addEventListener('pointermove', e => { if (y0 == null) return; dy = e.clientY - y0; if (Math.abs(dy) > 6) hubo = true; panel.style.transform = `translateY(${dy > 0 ? dy * .6 : dy * .25}px)`; });
+  const fin = () => { if (y0 == null) return; y0 = null; panel.style.transform = ''; if (hubo) { if (dy < -18) hoja('larga'); else if (dy > 18) { if (mesa.dataset.hoja === 'larga') hoja('corta'); else if (elegida()) HACE.listo(); } } };
+  a.addEventListener('pointerup', fin); a.addEventListener('pointercancel', () => { hubo = true; dy = 0; fin(); }); a.addEventListener('click', e => { if (hubo) { e.stopPropagation(); hubo = false; } });
+}
+new ResizeObserver(() => { mesa.style.setProperty('--alto', panel.offsetHeight + 'px'); mesa.style.setProperty('--ancho', panel.offsetWidth + 'px'); }).observe(panel);
+/* Lo que tapan los controles del celular: arriba, derecha, abajo, izquierda, en píxeles. */
+function tapado() {
+  if (!movil.matches) return [0, 0, 0, 0]; const b = svg.getBoundingClientRect(), p = panel.getBoundingClientRect(); if (vertical.matches) { const e = $('.etapas').getBoundingClientRect(); return [60, 0, Math.max(0, b.bottom - Math.min(p.top, elegida() ? 1e4 : e.top)), 0]; }
+  return [56, mesa.dataset.hoja === 'baja' ? 26 : p.width, 0, 74];
+}
+function visible() { const [t, r, a, l] = tapado(); return { x0: vista.x + l * u, y0: vista.y + t * u, x1: vista.x + vista.w - r * u, y1: vista.y + vista.h - a * u }; }
+
+/* ---------- El diseño ---------- */
+function deduce() {
+  z = P.zona(S); G = paso >= 3 && P.plantas(S)[0].length ? P.columnas(S) : null; V = P.vanos(S, G ? G.K : []); N = P.nombres(S); gran = P.principal(S); avisos = P.revisa(S, V);
+  lejos = paso === 2 && S.np > 1 ? P.plantas(S).map((_, k) => k === S.k ? 0 : P.revisa(P.enPlanta(S, k)).filter(a => a.id).length) : [];
+}
+function pon(D, o = {}) {                                      // cambia el diseño. o.sin: sin historial; o.anima: deslizar lo que se movió
+  const A = S, zA = z; S = D; deduce(); if (sel && !vale()) sel = null;
+  if (!o.sin) anota(); pinta(); if (o.anima) desliza(A, zA); if (!o.quieto) { pisos(); panel2(); panel3(); }
+}
+/* Un cambio de cuartos: deja la escalera igual en todas las plantas y cuenta lo que tuvo que moverse. antes: el diseño del que se partió. */
+function confirma(D, o = {}, antes = S) {
+  const x = S.np > 1 ? P.enlazaBien(antes, D) : { S: D, perdidos: [], que: '' }, y = P.daPasos(o.todo ? null : antes, P.quieta(antes, x.S), o.solo); tocado = true; pon(y.S, y.que ? { ...o, anima: true } : o);
+  if (x.perdidos.length) avisa(`No quedó sitio para ${sobra(x.perdidos)}.`, 'Deshacer', () => vuelve(-1)); else if (y.que || y.quedan.length) dicePaso(y); else if (x.que) avisa('Reacomodé las otras plantas alrededor de la escalera.', 'Deshacer', () => vuelve(-1)); else return false;
+  if (y.que === 're') entera(); return true;                   // true: ya se dijo algo sobre el cambio
+}
+/* Circulación: a cada cuarto se entra desde el hall, la sala o el comedor, nunca cruzando un dormitorio. */
+const quienes = L => { const T = L.map(({ id, k }) => { const n = P.nombres(P.enPlanta(S, k))[id]?.n; return n && n + (k === S.k ? '' : ` (${minus(nivel(k))})`); }).filter(Boolean); return T.length > 3 ? '' : junta(T); };
+function dicePaso(y) {
+  const q = quienes(y.quedan), e = quienes(y.eran), des = ['Deshacer', () => vuelve(-1)];
+  if (y.quedan.length) return avisa(`${q || 'Varios cuartos'} ${y.quedan.length > 1 ? 'quedaron' : 'quedó'} sin entrada desde el hall. ${y.quedan.length > 1 ? 'Acércalos' : 'Acércalo'} a la casa o quita otro cuarto.`, ...des);
+  avisa(y.que === 're' ? `Reacomodé la planta para que ${e ? `a ${e} se entre` : 'a cada cuarto se entre'} sin cruzar otro cuarto.` : `Abrí un pasillo para entrar a ${e || 'cada cuarto'} sin cruzar otro cuarto.`, ...des);
+}
+const sobra = L => junta(L.map(r => `${P.TIPOS[r.t].n.toLowerCase()} (${minus(nivel(r.k))})`));
+const vale = () => sel.k === 'l' ? paso === 1 : sel.k === 'c' || sel.k === 'm' ? !!cuarto(sel.id) : sel.k === 'v' ? !!vano() : !!G && (sel.k === 'e' ? !!(sel.e ? G.Y : G.X)[sel.i] : !!nudo());
+function anota() {
+  if (!$('button', tostada).hidden) tostada.hidden = true;     // un «Deshacer» viejo desharía otro cambio
+  hist.length = pos + 1; hist.push(S); pos++; if (hist.length > 80) { hist.shift(); pos--; } const c = P.codifica(S); guardado.pon(c); guardado.pon(tocado ? '1' : '', '_suyo'); try { history.replaceState(null, '', '#d' + c); } catch (e) {} historial();
+}
+function historial() { $('[data-act=deshacer]').disabled = pos <= 0; $('[data-act=rehacer]').disabled = pos >= hist.length - 1; }
+function vuelve(d) {
+  if (!hist[pos + d]) return; tostada.hidden = true; pos += d; const A = S, zA = z; S = hist[pos]; if (paso === 1 && !S.c.length) tocado = false; if (modo !== 'm') modo = null; deduce(); if (modo === 'm' && !cuarto(amoblando)) { modo = null; amoblando = null; } if (sel && !vale()) sel = null;
+  historial(); guardado.pon(P.codifica(S)); llenaTerreno(true); if (paso > 1 && !P.plantas(S)[0].length) return irA(1);   // ahí todavía no había casa
+  if (paso === 4) { panel4(); return encuadra(true); } pinta(); if (A.k === S.k) desliza(A, zA); pisos(); panel2(); panel3();
+}
+const vano = () => sel && sel.k === 'v' ? V.find(v => v.de === sel.de && (sel.m != null ? v.m === sel.m : v.m == null && v.k === sel.vk && v.e === sel.e && v.c === sel.c && Math.abs(v.a - sel.a) < 1)) : null;
+const marca = v => ({ k: 'v', de: v.de, m: v.m, vk: v.k, e: v.e, c: v.c, a: v.a }), nudo = (s = sel) => G && (G.K.find(k => k.i === s.i && k.j === s.j) || G.vacios.find(k => k.i === s.i && k.j === s.j));
+/* Un cuarto con puertas propias que quedó aislado al moverlo vuelve a acomodarlas solo. */
+function conPuerta(D, id) { const r = D.c.find(q => q.id === id); if (!r || !r.m) return D; const W = P.vanos(D); return W.llega.has(id) ? D : { ...D, c: D.c.map(q => q === r ? { ...q, m: 0, o: undefined } : q) }; }
+
+/* ---------- Plantas ---------- */
+function pisos() {
+  const c = $('#pisos'); c.hidden = S.np < 2 || paso === 4; if (c.hidden) return; const f = document.activeElement?.dataset?.planta;
+  c.innerHTML = Array.from({ length: S.np }, (_, i) => S.np - 1 - i).map(k => `<button type="button" data-planta="${k}" aria-pressed="${k === S.k}" title="${nivel(k)}" aria-label="${nivel(k)}${lejos[k] ? ', con avisos' : ''}">${k ? k + 1 : 'PB'}${lejos[k] ? '<i></i>' : ''}</button>`).join(''); if (f != null) $(`[data-planta="${f}"]`, c)?.focus();
+}
+function vePlanta(k) {
+  if (k === S.k || !(k < S.np)) return; if (modo) { modo = null; amoblando = null; pista(); } S = P.enPlanta(S, k); hist[pos] = S; if (sel && !/[en]/.test(sel.k)) sel = null; deduce(); pinta(); pisos(); panel2(); panel3(); di(nivel(k));
+  if (!quieto.matches) for (const e of [g.B, g.C, g.M]) e.animate([{ opacity: .1 }, { opacity: 1 }], { duration: 240 });
+}
+const ocupa = f => { mesa.classList.add('piensa'); requestAnimationFrame(() => setTimeout(() => { try { f(); } finally { mesa.classList.remove('piensa'); } })); };   // deja pintar el botón pulsado antes de un cálculo largo
+function cambiaPlantas(np) {
+  if (np === S.np) return; ocupa(() => {
+    const r = P.conPlantas(S, np, tocado); if (tocado && r.que !== 'no') r.S = P.daPasos(S, r.S).S; if (r.que === 'no') { llenaTerreno(true); return avisa(`En este terreno no entra una casa de ${np === 2 ? 'dos' : 'tres'} plantas con su escalera. Prueba otro tipo de escalera o reduce un retiro.`); }
+    const antes = S.np, quita = tocado && np < antes; if (r.que === 'nueva') tocado = false; sel = null; pon(r.S); llenaTerreno(true); encuadra(true); di(`Casa de ${np} ${np > 1 ? 'plantas' : 'planta'}`);
+    if (quita) avisa(np === 1 ? 'La casa quedó en una planta. Donde estaba la escalera hay espacio libre.' : 'Quitaste la tercera planta.', 'Deshacer', () => vuelve(-1)); else if (r.que) avisa(r.que === 're' ? 'Reacomodé la planta baja para hacerle sitio a la escalera.' : 'Armé otra casa para que entre la escalera.', 'Deshacer', () => vuelve(-1)); else if (np > 1 && paso === 2) avisa(`Esta es la ${minus(nivel(S.k))}. Cambia de planta con los botones ${movil.matches ? 'de arriba' : 'de la derecha'}.`);
+  });
+}
+
+/* ---------- Dibujo ---------- */
+function pinta(ejes) {                                         // ejes: solo paredes y columnas, mientras se arrastra un eje
+  P.usa(S); if (paso === 4 && S.np > 1 && P.plantas(S)[0].length) return pintaTodas(); const viva = paso === 2, lleva = gesto?.k === 'cuarto' && gesto.id, act = document.activeElement, foco = act?.closest?.('.cuarto')?.dataset.id, fe = act?.dataset?.eje, fn = act?.dataset?.nudo;
+  if (!ejes) {
+    rayas.setAttribute('patternTransform', `scale(${u}) rotate(45)`);
+    g.L.innerHTML = P.pintaLote(S, u, paso > 1) + (paso === 1 ? P.pintaCotas(S, u) : ''); g.H.setAttribute('transform', `translate(${z.x} ${z.y})`); g.B.innerHTML = modo === 'm' ? '' : P.pintaAbajo(S);
+    g.C.innerHTML = S.c.map(r => P.pintaCuarto(r, N, V, u, r.id === gran, { S, clase: [lleva === r.id ? 'destino' : '', sel?.k === 'c' && sel.id === r.id ? 'sel' : '', modo === 'm' && amoblando !== r.id ? 'apaga' : ''].join(' ').trim(), sinMuebles: lleva === r.id, sinRotulo: lleva === r.id || (modo === 'm' && amoblando === r.id),
+      attr: viva ? ` tabindex="0" role="button" aria-pressed="${sel?.k === 'c' && sel.id === r.id}" aria-label="${N[r.id].n}, ${M(V.int.get(r.id).w)} por ${M(V.int.get(r.id).h)} metros"` : '' })).join('');
+  }
+  if (!ejes) g.T.innerHTML = paso === 1 && (!vertical.matches || mesa.dataset.hoja !== 'larga' || elegida()) ? jaladores() : '';
+  g.M.innerHTML = P.pintaMuros(S, V) + (viva && !modo ? V.map((v, i) => v.bajo ? '' : `<path class="toca" data-v="${i}" d="${v.e ? `M${v.a} ${v.c}H${v.b}` : `M${v.c} ${v.a}V${v.b}`}"/>`).join('') : ''); g.M.setAttribute('class', modo === 'm' ? 'apaga' : modo ? 'ponvano' : '');
+  g.E.innerHTML = G ? P.pintaEjes(G, u, { edita: paso === 3, solo: paso === 4, sel: sel && /[en]/.test(sel.k) ? sel : null }) : ''; g.S.innerHTML = lleva ? '' : seleccion();
+  if (foco) $(`.cuarto[data-id="${foco}"]`, g.C)?.focus({ preventScroll: true }); else if (fe) $(`[data-eje="${fe}"]`, g.E)?.focus({ preventScroll: true }); else if (fn) $(`[data-nudo="${fn}"]`, g.E)?.focus({ preventScroll: true });
+}
+/* Último paso: todas las plantas, una al lado de otra. */
+const HUECO = 130, todas = () => { const F = P.marco(P.plantas(S).flat()); return { F, x: k => k * (F.w + HUECO), w: S.np * F.w + (S.np - 1) * HUECO }; };
+function pintaTodas() {
+  const { F, x } = todas(), corto = F.w / u < 118; for (const k of 'BCMESFT') g[k].innerHTML = ''; g.L.innerHTML = Array.from({ length: S.np }, (_, k) => {
+    const D = P.enPlanta(S, k), W = P.vanos(D, G ? G.K : []), N_ = P.nombres(D), gr = P.principal(D), cx = F.x + F.w / 2, y = F.y + F.h + 34 * u;
+    return `<g transform="translate(${z.x + x(k)} ${z.y})">${D.c.map(r => P.pintaCuarto(r, N_, W, u, r.id === gr, { S: D })).join('')}${P.pintaMuros(D, W)}${G ? P.pintaEjes(G, u, { solo: 1 }) : ''}<text class="tplanta" x="${cx}" y="${y}" font-size="${(corto ? 13 : 14) * u}">${corto ? nivel(k).replace(/ ?planta ?/i, '').replace(/^./, t => t.toUpperCase()) : nivel(k)}</text></g>`; }).join('');
+}
+/* Paso 1: los linderos y los retiros se jalan en el plano, y al tocar un lado se eligen sus opciones. */
+const OPUESTO = { i: 'd', d: 'i', f: 'p', p: 'f' };
+function jaladores() {
+  const { a, b, l } = S, t = 22 * u, L = { f: [a * .27, b - l.f.r, 0], p: [a * .27, l.p.r, 0], i: [l.i.r, b * .3, 1], d: [a - l.d.r, b * .3, 1] }, c = 34 * u, x = l.i.t === 'v' ? a + (l.d.t === 'v' ? 45 : 14) * u : -14 * u, y = b + 45 * u; let o = '';
+  o += `<rect class="toca" data-campo="frente" x="${a / 2 - 1.7 * c}" y="${y - .55 * c}" width="${3.4 * c}" height="${1.1 * c}"/><rect class="toca" data-campo="fondo" x="${x - .55 * c}" y="${b / 2 - 1.7 * c}" width="${1.1 * c}" height="${3.4 * c}"/>`;
+  if (sel?.k === 'l') o += `<path class="lado-sel" d="${{ f: `M0 ${b}H${a}`, p: `M0 0H${a}`, i: `M0 0V${b}`, d: `M${a} 0V${b}` }[sel.l]}"/>`;
+  for (const k in L) { const [X, Y, v] = L[k], r = l[k].r / 2, m = { f: [a / 2, b - r], p: [a / 2, r], i: [r, b / 2], d: [a - r, b / 2] }[k]; if (l[k].r / u > 15) o += `<rect class="toca" data-lado="${k}" x="${m[0] - (v ? .6 : 1.3) * c}" y="${m[1] - .6 * c}" width="${(v ? 1.2 : 2.6) * c}" height="${1.2 * c}"/>`; o += `<g class="jala${v ? ' v' : ''}${sel?.k === 'l' && sel.l === k ? ' sel' : ''}" data-lado="${k}"><rect class="toca" x="${X - t}" y="${Y - t}" width="${2 * t}" height="${2 * t}"/><rect class="pastilla" x="${X - (v ? 5 : 17) * u}" y="${Y - (v ? 17 : 5) * u}" width="${(v ? 10 : 34) * u}" height="${(v ? 34 : 10) * u}" rx="${5 * u}"/></g>`; }
+  const q = 6 * u, w = 3.2 * u; for (const [k, X, Y, f] of [['a', a, b * .7, `M${a - q} ${b * .7}H${a + q}M${a - q + w} ${b * .7 - w}l${-w} ${w}l${w} ${w}M${a + q - w} ${b * .7 - w}l${w} ${w}l${-w} ${w}`], ['b', a * .73, 0, `M${a * .73} ${-q}V${q}M${a * .73 - w} ${-q + w}l${w} ${-w}l${w} ${w}M${a * .73 - w} ${q - w}l${w} ${w}l${w} ${-w}`]]) o += `<g class="jala${k === 'a' ? ' v' : ''}" data-lote="${k}"><rect class="toca" x="${X - t}" y="${Y - t}" width="${2 * t}" height="${2 * t}"/><circle class="bola" cx="${X}" cy="${Y}" r="${14 * u}"/><path class="fle" d="${f}"/></g>`;
+  return o;
+}
+const pastilla = (x, y, v, e, l) => `<g class="manija" data-m="${e},${l}"><rect class="toca" x="${x - 22 * u}" y="${y - 22 * u}" width="${44 * u}" height="${44 * u}"/><rect class="pastilla" x="${x - (v ? 5 : 17) * u}" y="${y - (v ? 17 : 5) * u}" width="${(v ? 10 : 34) * u}" height="${(v ? 34 : 10) * u}" rx="${5 * u}"/></g>`;
+function seleccion() {
+  if (paso !== 2 || !sel && modo !== 'm') return '';
+  if (modo === 'm') {
+    const r = cuarto(amoblando), I = V.int.get(r.id); return `<rect class="aro fino" x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}"/>` + P.amuebla(r, V, r.id === gran).map((p, i) => { const h = P.huella(p), e = Math.max(0, (34 * u - Math.min(h.w, h.h)) / 2); return `<rect class="toca" data-mu="${i}" x="${I.x + h.x - e}" y="${I.y + h.y - e}" width="${h.w + 2 * e}" height="${h.h + 2 * e}"/>` + (sel?.k === 'm' && sel.i === i ? `<rect class="aro" x="${I.x + h.x}" y="${I.y + h.y}" width="${h.w}" height="${h.h}"/>` : ''); }).join('');
+  }
+  if (sel.k === 'v') { const v = vano(); return v ? `<path class="vsel" data-v="${V.indexOf(v)}" d="${v.e ? `M${v.a} ${v.c}H${v.b}` : `M${v.c} ${v.a}V${v.b}`}"/>` : ''; }
+  const r = cuarto(sel.id); if (!r) return ''; const cx = r.x + r.w / 2, cy = r.y + r.h / 2; if (r.t === 'escalera') return `<rect class="aro" x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}"/>`;   // la escalera tiene la medida que piden sus escalones
+  return `<rect class="aro" x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}"/>` + pastilla(r.x, cy, 1, 0, 0) + pastilla(r.x + r.w, cy, 1, 0, 1) + pastilla(cx, r.y, 0, 1, 0) + pastilla(cx, r.y + r.h, 0, 1, 1);
+}
+/* Los cuartos que cambiaron de sitio se deslizan desde donde estaban. */
+function desliza(A, zA = z) {
+  if (quieto.matches || !A) return; let algo = false;
+  for (const r of S.c) {
+    const a = A.c.find(q => q.id === r.id), e = $(`.cuarto[data-id="${r.id}"]`, g.C); if (!e || gesto?.k === 'cuarto' && gesto.id === r.id) continue;
+    if (!a) { e.animate([{ opacity: 0, transform: `translate(${r.x + r.w / 2}px,${r.y + r.h / 2}px) scale(.7) translate(${-r.x - r.w / 2}px,${-r.y - r.h / 2}px)` }, { opacity: 1, transform: 'none' }], { duration: 260, easing: 'cubic-bezier(.3,1.5,.5,1)' }); algo = true; continue; }
+    const dx = a.x + a.w / 2 - r.x - r.w / 2 + zA.x - z.x, dy = a.y + a.h / 2 - r.y - r.h / 2 + zA.y - z.y; if (Math.abs(dx) + Math.abs(dy) > 1) { e.animate([{ transform: `translate(${dx}px,${dy}px)` }, { transform: 'none' }], { duration: 220, easing: 'cubic-bezier(.2,.8,.3,1)' }); algo = true; }
+  }
+  if (algo) g.M.animate([{ opacity: .15 }, { opacity: 1 }], { duration: 240 });
+}
+
+/* ---------- Vista: encuadre, acercamiento y paseo ---------- */
+function marco() {                                             // qué se encuadra en cada paso, con márgenes en píxeles: arriba, derecha, abajo, izquierda
+  const F = P.marco(P.plantas(S).flat()), via = k => S.l[k].t === 'v' ? 34 : 0, m = movil.matches, [T, R, A, I] = tapado(), lado = m ? 14 : S.np > 1 ? 58 : 26, angosto = !m && paso > 1 && cw < 800 ? 38 : 0, mas = ([x, y, w, h, t, r, a, l]) => [x, y, w, h, t + T + angosto, r + R, a + A, l + I];   // angosto: el plano llega a los botones de arriba
+  if (modo === 'm') { const r = cuarto(amoblando); return mas([z.x + r.x, z.y + r.y, r.w, r.h, m ? 14 : 40, m ? 18 : lado, m ? 20 : 34, m ? 18 : 34]); }
+  if (paso === 3 && F) return mas([z.x + F.x, z.y + F.y, F.w, F.h, m ? 12 : 34, m ? 24 : lado, m ? 58 : 66, m ? 58 : 66]);
+  if (paso === 4 && S.np > 1 && F) { const T_ = todas(); return mas([z.x + F.x, z.y + F.y, T_.w, F.h, m ? 14 : 40, m ? vertical.matches ? 16 : 36 : 40, m ? 46 : 60, m ? 16 : 40]); }
+  if (paso > 1 && F) return mas([z.x + F.x, z.y + F.y, F.w, F.h, m ? 12 : 34, lado, m ? 30 : paso === 4 ? 30 : 62, m ? 14 : 26]);
+  return mas([0, 0, S.a, S.b, (m ? 8 : 16) + via('p'), Math.max(lado, 18 + via('d') + (S.l.i.t === 'v' ? 24 : 0)), 58, (m ? 10 : 18) + via('i') + (S.l.i.t === 'v' ? 0 : 20)]);
+}
+function encuadra(anima) {
+  const b = svg.getBoundingClientRect(); if (b.width < 20 || b.height < 20) return; cw = b.width; ch = b.height;
+  const [x, y, w, h, t, r, a, l] = marco(), n = Math.max(w / Math.max(60, cw - l - r), h / Math.max(60, ch - t - a), .28), W = cw * n, H = ch * n;
+  aMano = false; u0 = n; ve({ x: x - l * n - (W - w - (l + r) * n) / 2, y: y - t * n - (H - h - (t + a) * n) / 2, w: W, h: H }, anima);
+}
+const caja = v => svg.setAttribute('viewBox', `${v.x} ${v.y} ${v.w} ${v.h}`);
+function ve(v, anima) {                                        // las letras se dibujan ya con la escala final
+  const a = { ...vista }; cancelAnimationFrame(vuelo); vista = v; u = v.w / cw; pinta(); if (!anima || quieto.matches) return caja(v);
+  const t0 = performance.now(); const cuadro = t => { const k = tope((t - t0) / 380, 0, 1), f = 1 - (1 - k) ** 3; caja({ x: a.x + (v.x - a.x) * f, y: a.y + (v.y - a.y) * f, w: a.w + (v.w - a.w) * f, h: a.h + (v.h - a.h) * f }); if (k < 1) vuelo = requestAnimationFrame(cuadro); }; caja(a); vuelo = requestAnimationFrame(cuadro);
+}
+function acerca(f, px = cw / 2, py = ch / 2, fin = true) { const n = tope(u * f, .22, Math.max(S.a, S.b) * 2.2 / Math.min(cw, ch)), x = vista.x + px * u, y = vista.y + py * u; cancelAnimationFrame(vuelo); vista = { x: x - px * n, y: y - py * n, w: cw * n, h: ch * n }; u = n; aMano = true; if (fin) pinta(); caja(vista); }
+
+/* ---------- Dedo y ratón ---------- */
+const dedos = new Map(), punto = e => { const b = svg.getBoundingClientRect(), px = e.clientX - b.left, py = e.clientY - b.top; return { px, py, x: vista.x + px * u - z.x, y: vista.y + py * u - z.y }; };
+const pares = t => t.split(',').map(Number);
+addEventListener('keydown', () => mesa.classList.add('teclas'), true); addEventListener('pointerdown', () => mesa.classList.remove('teclas'), true);   // el foco se marca solo a quien usa el teclado
+svg.addEventListener('pointerdown', e => {
+  if (e.pointerType === 'mouse' && e.button) return; cancelAnimationFrame(vuelo); caja(vista); const p = punto(e); dedos.set(e.pointerId, p); try { svg.setPointerCapture(e.pointerId); } catch (x) {}
+  if (dedos.size === 2) { suelta(true); const [a, b] = [...dedos.values()]; gesto = { k: 'pellizco', d: Math.hypot(a.px - b.px, a.py - b.py), u, v: { ...vista }, cx: (a.px + b.px) / 2, cy: (a.py + b.py) / 2 }; return; }
+  if (dedos.size > 2) return; const t = e.target, de = s => t.closest(s), m = de('[data-m]'), v = de('[data-v]'), q = de('[data-mu]'), c = de('.cuarto'), x = de('[data-eje]'), n = de('[data-nudo]');
+  gesto = { k: 'toque', p, dedo: e.pointerType !== 'mouse', v0: { ...vista }, obj: paso === 1 ? (de('[data-lado]') ? { k: 'lado', l: de('[data-lado]').dataset.lado } : de('[data-lote]') ? { k: 'lote', l: de('[data-lote]').dataset.lote } : de('[data-campo]') ? { k: 'campo', id: de('[data-campo]').dataset.campo } : null) : paso === 3 ? (n ? { k: 'nudo', ij: pares(n.dataset.nudo) } : x ? { k: 'eje', ei: pares(x.dataset.eje) } : null) : paso !== 2 ? null : m ? { k: 'pared', m: pares(m.dataset.m) } : q ? { k: 'mueble', i: +q.dataset.mu } : v ? { k: 'vano', v: V[+v.dataset.v] } : c && modo !== 'm' ? { k: 'cuarto', id: +c.dataset.id } : null };
+});
+svg.addEventListener('pointermove', e => {
+  if (!dedos.has(e.pointerId) || !gesto) return; const p = punto(e); dedos.set(e.pointerId, p);
+  if (gesto.k === 'pellizco') { if (dedos.size < 2) return; const [a, b] = [...dedos.values()], d = Math.max(20, Math.hypot(a.px - b.px, a.py - b.py)), cx = (a.px + b.px) / 2, cy = (a.py + b.py) / 2, n = tope(gesto.u * gesto.d / d, .22, Math.max(S.a, S.b) * 2.2 / Math.min(cw, ch)); vista = { x: gesto.v.x + gesto.cx * gesto.u - cx * n, y: gesto.v.y + gesto.cy * gesto.u - cy * n, w: cw * n, h: ch * n }; u = n; aMano = true; return caja(vista); }
+  if (gesto.k === 'toque') { if (Math.hypot(p.px - gesto.p.px, p.py - gesto.p.py) < (e.pointerType === 'mouse' ? 4 : 8)) return; empieza(); }
+  gesto.q = p; if (!gesto.rAF) gesto.rAF = requestAnimationFrame(() => { if (gesto) { gesto.rAF = 0; arrastra(gesto.q); orilla(); } });
+});
+const fin = e => { if (!dedos.delete(e.pointerId)) return; if (gesto?.k === 'pellizco') { if (!dedos.size) { gesto = null; pinta(); } return; } if (!dedos.size) suelta(e.type === 'pointercancel'); };
+svg.addEventListener('pointerup', fin); svg.addEventListener('pointercancel', fin);
+svg.addEventListener('wheel', e => { e.preventDefault(); if (gesto) return; const p = punto(e); acerca(Math.exp(tope(e.deltaY, -120, 120) * (e.ctrlKey ? .01 : .0022)), p.px, p.py, false); clearTimeout(svg._t); svg._t = setTimeout(pinta, 90); }, { passive: false });
+svg.addEventListener('dblclick', e => { if (!e.target.closest('.cuarto,[data-v],[data-mu],[data-eje],[data-nudo]')) encuadra(true); });
+
+/* Con el plano acercado, al llevar algo hasta el borde la vista lo sigue. */
+let sigue = 0;
+function orilla() {
+  if (sigue || !gesto || !aMano || !/cuarto|pared|vano|mueble|eje/.test(gesto.k)) return; const paso_ = () => {
+    sigue = 0; const q = gesto; if (!q || !q.q || !/cuarto|pared|vano|mueble|eje/.test(q.k)) return; const [t, r, a, l] = tapado(), M_ = 38, v = (p, lo, hi) => p < lo + M_ ? -Math.min(1, (lo + M_ - p) / M_) : p > hi - M_ ? Math.min(1, (p - hi + M_) / M_) : 0, dx = v(q.q.px, l, cw - r) * 9 * u, dy = v(q.q.py, t, ch - a) * 9 * u; if (!dx && !dy) return;
+    vista = { ...vista, x: vista.x + dx, y: vista.y + dy }; caja(vista); q.q = { ...q.q, x: q.q.x + dx, y: q.q.y + dy }; arrastra(q.q); sigue = requestAnimationFrame(paso_);
+  }; sigue = requestAnimationFrame(paso_);
+}
+const vibra = n => { try { navigator.vibrate?.(n); } catch (e) {} };
+
+/* Mientras dura el gesto, lo que el dedo tocó sigue en la página aunque se redibuje: en iPhone, si ese elemento desaparece, el arrastre se corta. */
+let viejos = [];
+function guarda() { for (const k of 'CMES') { const v = g[k], n = v.cloneNode(false); v.after(n); v.removeAttribute('id'); v.style.display = 'none'; g[k] = n; viejos.push(v); } }
+const bota = () => { const L = viejos; viejos = []; if (L.length) setTimeout(() => L.forEach(v => v.remove())); };
+function empieza() {
+  const o = gesto.obj, p = gesto.p; gesto.base = S; esconde();
+  if (!o || o.k === 'campo' || (modo && modo !== 'm')) return gesto.k = 'paseo';
+  if (o.k === 'cuarto' && gesto.dedo && u < u0 * .8 && !(sel?.k === 'c' && sel.id === o.id)) { if (!vistas.z) { vistas.z = 1; pista('x', 'Toca el cuarto y luego arrástralo'); clearTimeout($('#pista')._t); $('#pista')._t = setTimeout(esconde, 3200); } return gesto.k = 'paseo'; }   // de cerca, un dedo pasea el plano; el cuarto elegido sí se mueve
+  if (o.k === 'lado' || o.k === 'lote') { mesa.classList.add('midiendo'); vibra(8); return Object.assign(gesto, { k: o.k, l: o.l, z: { ...z } }); }
+  guarda(); pinta(); if (gesto.dedo) vibra(8);
+  if (o.k === 'cuarto') { const r = cuarto(o.id); Object.assign(gesto, { k: 'cuarto', id: r.id, r, dx: p.x - r.x, dy: p.y - r.y, clave: null }); sel = { k: 'c', id: r.id }; g.F.innerHTML = `<rect class="sombra" x="${r.x + 10}" y="${r.y + 14}" width="${r.w}" height="${r.h}"/>` + P.pintaCuarto(r, N, V, u, r.id === gran, { S, clase: 'fantasma' }) + `<rect class="borde" x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}"/>`; mesa.classList.add('lleva'); pinta(); }
+  else if (o.k === 'pared') { const r = cuarto(sel.id), [e, l] = o.m, c = e ? (l ? r.y + r.h : r.y) : (l ? r.x + r.w : r.x); Object.assign(gesto, { k: 'pared', id: r.id, e, l, c0: c, d: c - (e ? p.y : p.x) }); }
+  else if (o.k === 'vano') { const v = o.v, base = P.quitaVano(S, V, v), r = cuarto(v.de), q = P.deCuarto(r, v); Object.assign(gesto, { k: 'vano', v, b: base, Vb: P.vanos(base), l: v.b - v.a, h: q.h, dx: (v.e ? (v.a + v.b) / 2 : v.c) - p.x, dy: (v.e ? v.c : (v.a + v.b) / 2) - p.y }); }
+  else if (o.k === 'mueble') { const r = cuarto(amoblando), I = V.int.get(r.id), L = P.amuebla(r, V, r.id === gran), h = P.huella(L[o.i]); sel = { k: 'm', id: r.id, i: o.i }; Object.assign(gesto, { k: 'mueble', r, I, L, i: o.i, dx: I.x + h.x + h.w / 2 - p.x, dy: I.y + h.y + h.h / 2 - p.y }); }
+  else if (o.k === 'eje') { const [e, i] = o.ei; sel = { k: 'e', e, i }; g.E.setAttribute('class', ''); Object.assign(gesto, { k: 'eje', G, L: [[e, i, (e ? G.Y : G.X)[i].c - (e ? p.y : p.x)]] }); mesa.classList.add('lleva'); }
+  else if (o.k === 'nudo') { const [i, j] = o.ij; sel = { k: 'n', i, j }; g.E.setAttribute('class', ''); Object.assign(gesto, { k: 'eje', G, L: [[0, i, G.X[i].c - p.x], [1, j, G.Y[j].c - p.y]], p0: p }); mesa.classList.add('lleva'); }
+}
+/* Jalar un lindero o un retiro: mientras dura solo se mueve el terreno; la casa se acomoda al soltar. */
+function mideLote(q, p) {
+  const B = q.base, x = p.x + q.z.x, y = p.y + q.z.y, r = v => Math.round(v / 10) * 10; let D, dice, dy = 0;
+  if (q.k === 'lote') { D = q.l === 'a' ? { ...B, a: tope(r(x), 500, 4000) } : { ...B, b: tope(r(B.b - y), 600, 10000) }; dy = B.b - D.b; dice = q.l === 'a' ? `Frente: ${M(D.a)} m` : `Fondo: ${M(D.b)} m`; }
+  else {
+    const k = q.l, L = B.l[k], v = { f: B.b - y, p: y, i: x, d: B.a - x }[k], n = tope(r(v), 0, Math.min(2000, Math.max(0, (k === 'f' || k === 'p' ? B.b : B.a) - B.l[OPUESTO[k]].r - 200))), junto = /[id]/.test(k) && L.t !== 'v' && n < 40;
+    D = { ...B, l: { ...B.l, [k]: junto ? { t: 'a', r: 0 } : { t: L.t === 'a' ? 'l' : L.t, r: n } } }; dice = junto ? `Adosada a la ${k === 'i' ? 'izquierda' : 'derecha'}` : `Retiro ${{ f: 'del frente', p: 'de atrás', i: 'izquierdo', d: 'derecho' }[k]}: ${M(n)} m`;
+  }
+  S = D; g.L.innerHTML = P.pintaLote(S, u) + P.pintaCotas(S, u); g.T.innerHTML = jaladores(); for (const e of [g.L, g.T]) e.setAttribute('transform', `translate(0 ${dy})`); if (dice !== q.dice) { q.dice = dice; pista('x', dice); }
+}
+function arrastra(p) {
+  const q = gesto; if (q.k === 'lado' || q.k === 'lote') return mideLote(q, p); if (q.k === 'paseo') { vista = { ...vista, x: q.v0.x - (p.px - q.p.px) * u, y: q.v0.y - (p.py - q.p.py) * u }; aMano = true; return caja(vista); }
+  if (q.k === 'cuarto') {
+    const x = p.x - q.dx, y = p.y - q.dy; g.F.setAttribute('transform', `translate(${x - q.r.x} ${y - q.r.y})`);
+    const en = q.base.c.find(c => c.id !== q.id && p.x > c.x && p.x < c.x + c.w && p.y > c.y && p.y < c.y + c.h), s = P.suelta(q.base, q.id, x, y, en?.id), k = s ? clave(s.S) : ''; if (k === q.clave) return;
+    if (s?.con !== q.con) { q.con = s?.con; if (q.con) pista('x', `Intercambiar con ${N[q.con]?.n.toLowerCase()}`); else esconde(); } q.clave = k; q.s = s; const A = S; S = s ? s.S : q.base; deduce(); pinta(); desliza(A);
+  } else if (q.k === 'pared') { const c = (q.e ? p.y : p.x) + q.d, D = P.muevePared(q.base, q.id, q.e, q.l, c); if (D !== S) { S = D; deduce(); pinta(); panel2(); if (D.n !== q.base.n) q.abrio = 1; const I = V.int.get(q.id); pista('x', D.n !== q.base.n ? 'Lo que sobra junto a la escalera queda como pasillo' : `${q.e ? 'Largo' : 'Ancho'}: ${M(q.e ? I.h : I.w)} m`); } if (!q.dicho && Math.abs(c - q.c0) > 45 && P.topaEscalera(q.base, q.id, q.e, q.l, D, c)) { q.dicho = 1; avisa('Hasta aquí: la escalera necesita ese espacio. Puedes moverla o cambiar su tipo.'); } }
+  else if (q.k === 'vano') { const s = P.ponVano(q.b, q.Vb, q.v.k, p.x + q.dx, p.y + q.dy, q.l, { h: q.h }); if (s) { S = s.S; sel = { k: 'v', de: s.id, m: s.i }; deduce(); pinta(); } }
+  else if (q.k === 'mueble') { P.usa(S); const n = P.mueveMueble(q.r, V, q.L, q.i, p.x + q.dx - q.I.x, p.y + q.dy - q.I.y); ponPiezas(q.r, q.L.map((m, i) => i === q.i ? n : m), true); }
+  else if (q.k === 'eje') {                                    // una columna que se arrastra lleva sus dos ejes; un desvío chico no cuenta
+    let D = q.base; const L = q.L.length < 2 ? q.L : q.L.filter(([e]) => Math.abs(e ? p.py - q.p0.py : p.px - q.p0.px) > 9);
+    for (const [e, i, d] of L) D = P.mueveEje(D, D === q.base ? q.G : P.columnas(D), e, i, (e ? p.y : p.x) + d, undefined, u); if (D === q.base) return; S = D; G = P.columnas(S); V = P.vanos(S, G.K); pinta(true); pista('x', L.map(([e, i]) => dondeEje(e, i, true)).join('. ')); panel3();
+  }
+}
+function suelta(cancela) {
+  const q = gesto; if (!q) return;
+  if (q.k === 'lado' || q.k === 'lote') { if (q.rAF) { cancelAnimationFrame(q.rAF); if (!cancela && q.q) mideLote(q, q.q); } gesto = null; mesa.classList.remove('midiendo'); for (const e of [g.L, g.T]) e.removeAttribute('transform'); esconde(); const D = S; S = q.base; if (cancela) return pinta(); if (q.k === 'lado') sel = { k: 'l', l: q.l }; return ocupa(() => terreno(q.k === 'lote' ? { a: D.a, b: D.b } : { l: D.l })); }
+  bota(); if (q.rAF) { cancelAnimationFrame(q.rAF); q.rAF = 0; if (!cancela && q.q && q.k !== 'toque') arrastra(q.q); } gesto = null;
+  if (q.k === 'toque') { if (!cancela) toca(q); return; } if (q.k === 'paseo') return; g.F.innerHTML = ''; mesa.classList.remove('lleva');
+  if (cancela) { S = q.base; deduce(); pinta(); panel2(); panel3(); return; }
+  if (q.k === 'cuarto') {
+    const r = cuarto(q.id), t = /translate\((\S+) (\S+)\)/.exec(g.F.getAttribute('transform') || ''); g.F.removeAttribute('transform'); esconde(); let dicho = !q.s; if (!q.s) avisa('Ahí no entra. Prueba en otro lugar.');
+    if (q.clave === clave(q.base) || !q.s) { S = q.base; deduce(); pinta(); panel2(); } else dicho = confirma(conPuerta(S, q.id), {}, q.base);
+    if (t && !quieto.matches) $(`.cuarto[data-id="${q.id}"]`, g.C)?.animate([{ transform: `translate(${+t[1] + q.r.x - r.x}px,${+t[2] + q.r.y - r.y}px)` }, { transform: 'none' }], { duration: 190, easing: 'cubic-bezier(.2,.8,.3,1)' }); di(`${N[q.id]?.n} movido`); if (q.con) vistas[2] = 1; return dicho || pista(2);
+  }
+  if (S === q.base) return pinta(); if (q.k === 'pared') esconde(); if (q.k === 'eje') { const A = P.tapadas(q.base, q.G).length; pista(); tocado = true; pon(S); const B = tapadas_(); if (B.length > A) avisa(`${B[0][0]} se queda sin ${B[0][1]}: ahí la tapa una columna.`, 'Deshacer', () => vuelve(-1)); return; } if (q.k === 'pared') return confirma(S, {}, q.base); tocado = true; pon(S);
+}
+const clave = D => D.c.map(c => [c.x, c.y, c.w, c.h]).join();
+function toca(q) {
+  const o = q.obj, p = q.p;
+  if (paso === 1) { if (o?.k === 'campo') { const e = $('#' + o.id); sel = null; panel1(); pinta(); e.focus({ preventScroll: true }); return e.select(); } sel = o?.k === 'lado' ? { k: 'l', l: o.l } : null; if (sel && !movil.matches) { const e = $('#r_' + sel.l); sel = null; if (e.disabled) $(`[name=adosa]:checked`)?.focus(); else { e.focus(); e.select(); } return; } pinta(); return panel1(); }
+  if (paso === 3) { sel = !o ? null : o.k === 'eje' ? { k: 'e', e: o.ei[0], i: o.ei[1] } : { k: 'n', i: o.ij[0], j: o.ij[1] }; g.E.setAttribute('class', ''); pinta(true); panel3(); return; }
+  if (paso !== 2) return;
+  if (modo === 'p' || modo === 'v') { if (modo === 'p' && P.entreCamas(S, V, p.x, p.y)) return avisa('Entre dos dormitorios no va puerta: a cada uno se entra desde el hall.'); const s = P.ponVano(S, V, modo, p.x, p.y, modo === 'p' ? 90 : 120); if (!s || s.d > Math.max(80, 34 * u)) return avisa(modo === 'v' ? 'Toca una pared que dé a la calle, al retiro o a un patio.' : 'Toca más cerca de una pared.'); modo = null; tocado = true; sel = { k: 'v', de: s.id, m: s.i }; pista(); return pon(s.S); }
+  if (modo === 'm') { sel = o?.k === 'mueble' ? { k: 'm', id: amoblando, i: o.i } : null; }
+  else if (o?.k === 'pared') return; else sel = !o ? null : o.k === 'vano' ? marca(o.v) : { k: 'c', id: o.id };
+  pinta(); panel2(); if (sel?.k === 'c') pista(3);
+}
+const FLECHA = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+svg.addEventListener('keydown', e => {                          // teclado: flechas mueven, con Mayús cambian el tamaño, Supr quita
+  const F = FLECHA[e.key], x = e.target.dataset, entra = e.key === 'Enter' || e.key === ' ', borra = e.key === 'Delete' || e.key === 'Backspace';
+  if (paso === 3 && (x.eje || x.nudo)) {
+    const [a, b] = pares(x.eje || x.nudo), s = x.eje ? { k: 'e', e: a, i: b } : { k: 'n', i: a, j: b }; if (!F && !entra && !borra) return; e.preventDefault(); sel = s; if (entra) { pinta(true); return panel3(); } if (borra) return HACE['acc-x']();
+    const e1 = F[0] ? 0 : 1, i = x.eje ? (a === e1 ? b : -1) : e1 ? b : a; if (i < 0) return; const L = e1 ? G.Y : G.X; for (let k = 1; k < 9; k++) { const D = P.mueveEje(S, G, e1, i, L[i].c + (F[0] + F[1]) * 5 * k), n = D.e[e1 ? 'Y' : 'X'][i]; if (Math.abs(n.c - L[i].c) > .2) { tocado = true; pon(D); return di(dondeEje(e1, i)); } } return;
+  }
+  const c = e.target.closest('.cuarto'); if (!c || paso !== 2) return; const id = +c.dataset.id, r = cuarto(id);
+  if (entra) { e.preventDefault(); sel = { k: 'c', id }; pinta(); panel2(); } else if (borra) { e.preventDefault(); quita(id); }
+  else if (F) {
+    e.preventDefault(); sel = { k: 'c', id }; const I = V.int.get(id); if (e.shiftKey) { const D = P.mide(S, id, F[0] ? 0 : 1, (F[0] ? I.w : I.h) + (F[0] + F[1]) * 10); return D === S ? null : confirma(D); }
+    for (let k = 1; k < 90; k++) { const s = P.suelta(S, id, r.x + F[0] * 10 * k, r.y + F[1] * 10 * k), n = s && s.S.c.find(q => q.id === id); if (n && (n.x - r.x) * F[0] + (n.y - r.y) * F[1] > 0) return confirma(conPuerta(s.S, id), { anima: true }); }
+    const e1 = F[0] ? 0 : 1, [p, s, o, t] = [['x', 'w', 'y', 'h'], ['y', 'h', 'x', 'w']][e1], q = F[0] + F[1], L = S.c.filter(c => c !== r && (q > 0 ? c[p] >= r[p] + r[s] : c[p] + c[s] <= r[p]) && c[o] < r[o] + r[t] && r[o] < c[o] + c[t]).sort((a, b) => Math.abs(a[p] - r[p]) - Math.abs(b[p] - r[p]));   // sin sitio libre: se intercambia con el vecino de ese lado
+    for (const c of L) { const D = P.permuta(S, id, c.id); if (D) { confirma(conPuerta(D, id), { anima: true }); return di(`Intercambiado con ${N[c.id].n}`); } } di('Ahí no entra');
+  }
+});
+addEventListener('keydown', e => { if (/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return; if (e.key === 'Escape' && !$('#menu').hidden) return abreMenu(false); if (e.key === 'Escape' && (sel || modo)) HACE.listo(); else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); vuelve(e.shiftKey ? 1 : -1); } });
+
+/* ---------- Muebles ---------- */
+let amoblando = null;
+function ponPiezas(r, L, sin) { const I = V.int.get(r.id), D = { ...S, c: S.c.map(q => q.id === r.id ? { ...q, f: { w: Math.round(I.w), h: Math.round(I.h), p: L.map(({ k, x, y, r, l, f }) => ({ k, x: Math.round(x), y: Math.round(y), r, ...(l ? { l } : {}), ...(f ? { f } : {}) })) } } : q) }; tocado = true; if (sin) { S = D; deduce(); pinta(); } else pon(D); }
+const piezas = () => P.amuebla(cuarto(amoblando), V, amoblando === gran);
+function abreMuebles(id) { modo = 'm'; amoblando = id; sel = null; panel2(); encuadra(true); pista(4); }
+function cierraMuebles() { modo = null; sel = amoblando ? { k: 'c', id: amoblando } : null; amoblando = null; panel2(); encuadra(true); pista(); }
+
+/* ---------- Mensajes sobre el plano ---------- */
+const tostada = $('#tostada'), pistas = { 1: 'Arrastra un cuarto para moverlo', 2: 'Suéltalo sobre otro para intercambiarlos', 3: 'Jala los bordes para cambiar el tamaño', 4: 'Arrastra cada mueble a su lugar', 5: 'Arrastra un eje para moverlo', 6: 'Jala los linderos y los retiros', p: 'Toca la pared donde va la puerta', v: 'Toca una pared que dé al aire libre' }, vistas = {};
+let reloj;
+function avisa(t, rot, f) { esconde(); $('span', tostada).textContent = t; const b = $('button', tostada); b.hidden = !rot; b.textContent = rot || ''; b.onclick = () => { tostada.hidden = true; f(); }; tostada.hidden = false; clearTimeout(reloj); reloj = setTimeout(() => tostada.hidden = true, rot ? 9000 : Math.max(3800, t.length * 62)); }
+const di = t => { $('#voz').textContent = t; }, esconde = () => { $('#pista').hidden = true; };
+function pista(k, t) { const p = $('#pista'); if (!k || (vistas[k] && typeof k === 'number')) { p.hidden = true; return; } if (k !== 'x') vistas[k] = 1; tostada.hidden = true; p.textContent = t || pistas[k]; p.hidden = false; clearTimeout(p._t); if (typeof k === 'number') p._t = setTimeout(() => p.hidden = true, 5600); }
+
+/* ---------- Paso 1: terreno ---------- */
+const num = v => { const n = parseFloat(String(v).replace(',', '.')); return Number.isFinite(n) ? n : null; }, f1 = $('#frente'), f2 = $('#fondo'), opuesto = { i: 'd', d: 'i' };
+const pega = (D, ks) => ({ ...D, l: { ...D.l, ...Object.fromEntries([...ks].filter(k => D.l[k].t !== 'v').map(k => [k, { t: 'a', r: 0 }])) } }), cabe = D => P.casa(D).c.length > 0;
+/* Cuando con esos retiros no entra la casa: lo que menos cambia y ya la deja entrar. */
+function salida() {
+  const que = S.np > 1 ? `una casa de ${S.np === 2 ? 'dos' : 'tres'} plantas con su escalera` : 'una vivienda cómoda', base = `Con estos retiros no entra ${que}. `, un = 'id'.split('').find(k => S.l[k].t === 'l' && cabe(pega(S, k)));
+  if (un) return { t: base + `Si te adosas al costado ${un === 'i' ? 'izquierdo' : 'derecho'}, sí.`, b: `Adosar a la ${un === 'i' ? 'izquierda' : 'derecha'}`, f: () => terreno({ l: pega(S, un).l }) };
+  if ('id'.split('').some(k => S.l[k].t === 'l') && cabe(pega(S, 'id'))) return { t: base + 'Si te adosas a los dos costados, sí.', b: 'Adosar a los dos costados', f: () => terreno({ l: pega(S, 'id').l }) };
+  if (S.np > 1 && cabe({ ...S, np: 1 })) return { t: base + 'De una planta, sí.', b: 'Dejarla en una planta', f: () => cambiaPlantas(1) };
+  return { t: base + 'Reduce un retiro o revisa las medidas.' };
+}
+function llenaTerreno(todo) {
+  const pone = (e, v) => { if (todo || document.activeElement !== e) e.value = M(v); }; pone(f1, S.a); pone(f2, S.b); for (const k of 'fpid') { const e = $('#r_' + k), v = $('#v_' + k); pone(e, S.l[k].r); e.disabled = S.l[k].t === 'a'; pone(v, P.volado(S, k)); v.disabled = S.l[k].t === 'a'; }
+  for (const r of $$('[name=np]')) r.checked = +r.value === S.np; $('#altos').hidden = S.np < 2; for (const k of [0, 1]) { pone($('#al_' + k), S.al[k]); $('#al_' + k).closest('.dato').hidden = k >= S.np - 1; } $('[for=al_0]').textContent = S.np > 2 ? 'Planta baja' : 'De la planta baja a la alta';
+  const a = S.l.i.t === 'a', b = S.l.d.t === 'a'; for (const r of $$('[name=adosa]')) { r.checked = r.value === (a && b ? 'id' : a ? 'i' : b ? 'd' : 'n'); r.disabled = [...r.value].some(k => k !== 'n' && S.l[k].t === 'v'); } for (const c of $$('[name=via]')) c.checked = S.l[c.value].t === 'v';
+  const w = Math.max(0, S.a - S.l.i.r - S.l.d.r), h = Math.max(0, S.b - S.l.p.r - S.l.f.r); $('#cuentaLote').innerHTML = `Puedes construir en <b>${M(w)} × ${M(h)} m</b>, ${m2(w * h / 1e4)} m² por planta.`;
+  anterior(); const hay = P.plantas(S).some(c => c.length), no = $('#estrecho'); no.hidden = hay; $('[data-p="1"] [data-paso]').disabled = !hay; if (hay) return;
+  const o = salida(), bo = $('button', no); $('p', no).textContent = o.t; bo.hidden = !o.f; bo.textContent = o.b || '';
+}
+/* Cambia el terreno. Si la persona no ha tocado la casa, se arma otra a la medida; si ya la ajustó, se conserva mientras entre. raiz: el diseño antes de empezar a teclear. */
+let raiz = null;
+function terreno(x, sin) {
+  const base = raiz || { S, tocado }, r = P.mudanza(base.S, { ...base.S, ...x }, base.tocado); if (base.tocado && r.que !== 'nueva') { const y = P.daPasos(base.S, r.S); r.S = y.S; if (y.que === 're') r.que = 're'; } S = r.S; tocado = base.tocado && r.que !== 'nueva'; if (sel?.k !== 'l') sel = null; deduce(); if (!sin) { raiz = null; anota(); } llenaTerreno(!sin); pisos(); panel1(); if (sel?.k !== 'l' || !movil.matches) encuadra(false); else { pinta(); entera(true); } panel2();
+  if (!sin && r.que) avisa(r.que === 're' ? 'Reacomodé la casa para que entre en el terreno.' : !P.plantas(S)[0].length ? 'Con esas medidas tu casa ya no entra.' : 'Esa casa ya no entra. Armé otra a la medida de este terreno.', 'Deshacer', () => { vuelve(-1); tocado = true; });
+}
+let tecleo; const alTeclear = () => { const a = num(f1.value), b = num(f2.value), ok = a >= 5 && a <= 40 && b >= 6 && b <= 100; $('#malLote').hidden = ok || a == null || b == null || !f1.value || !f2.value; clearTimeout(tecleo); if (!ok) return; raiz ||= { S, tocado }; tecleo = setTimeout(() => terreno({ a: Math.round(a * 100), b: Math.round(b * 100) }, true), 180); };
+for (const f of [f1, f2]) {
+  f.addEventListener('input', alTeclear); f.addEventListener('focus', () => f.select());
+  f.addEventListener('change', () => { clearTimeout(tecleo); $('#malLote').hidden = true; const a = Math.round(tope(num(f1.value) ?? S.a / 100, 5, 40) * 100), b = Math.round(tope(num(f2.value) ?? S.b / 100, 6, 100) * 100), q = raiz?.S || S; if (q.a === a && q.b === b && !raiz) return llenaTerreno(true); terreno({ a, b }); });
+}
+for (const k of 'fpid') {
+  $('#r_' + k).addEventListener('change', e => { const v = num(e.target.value); terreno({ l: { ...S.l, [k]: { ...S.l[k], r: Math.round(tope(v ?? S.l[k].r / 100, 0, 20) * 100) } } }); });
+  $('#v_' + k).addEventListener('focus', () => { if (!S.k) vePlanta(1); });   // el volado se ve en la planta alta
+  $('#v_' + k).addEventListener('change', e => { const v = num(e.target.value), m = S.l[k].t === 'v' ? 200 : Math.min(200, S.l[k].r), c = Math.round(tope(v ?? S.vo[k] / 100, 0, m / 100) * 20) * 5; if (v * 100 > m) avisa(S.l[k].t === 'v' ? 'El volado llega hasta 2 m.' : 'El volado no puede pasar del retiro: no se vuela sobre el vecino.'); terreno({ vo: { ...S.vo, [k]: c } }); });
+}
+/* El lado que se tocó en el plano: retiro, adosada u otra vía. */
+const LADO = { f: 'Frente', p: 'Atrás', i: 'Costado izquierdo', d: 'Costado derecho' };
+function panel1() {
+  const c = $('#cajaLado'), k = paso === 1 && sel?.k === 'l' ? sel.l : null; c.hidden = !k; if (paso === 1) elige(!!k); if (!k) { c.innerHTML = ''; return; } const L = S.l[k];
+  llenaCaja(c, cab(`<h2>${LADO[k]}</h2>`) + (k === 'f' ? '' : seg('lado', `Qué hay ${k === 'p' ? 'atrás' : 'en este costado'}`, [['l', 'Con retiro'], ...(k === 'p' ? [] : [['a', 'Adosada']]), ['v', 'Otra vía']], L.t)) + (L.t === 'a' ? '<p class="ayuda">La casa va pegada a ese lindero.</p>' : `<div class="fila2 dos">${medida('Retiro (m)', 'ret', L.r)}${S.np > 1 ? medida('Volado (m)', 'vol', P.volado(S, k)) : ''}</div>`), 'l' + k + L.t);
+}
+function ponLado(k, t) { ocupa(() => terreno({ l: { ...S.l, [k]: t === 'v' ? { t, r: 300 } : t === 'a' ? { t, r: 0 } : { t: 'l', r: 200 } } })); }
+for (const k of [0, 1]) $('#al_' + k).addEventListener('change', e => { const v = num(e.target.value); cambiaAltura(k, Math.round(tope(v ?? S.al[k] / 100, 2.2, 4.5) * 100)); });
+for (const e of $$('[name=np]')) e.addEventListener('change', () => cambiaPlantas(+e.value));
+for (const e of $$('[name=adosa]')) e.addEventListener('change', () => { const l = { ...S.l }; for (const k of 'id') if (l[k].t !== 'v') l[k] = e.value.includes(k) ? { t: 'a', r: 0 } : l[k].t === 'a' ? { t: 'l', r: 200 } : l[k]; ocupa(() => terreno({ l })); });
+for (const e of $$('[name=via]')) e.addEventListener('change', () => {   // donde hay vía no se adosa: el adosamiento pasa al otro costado
+  const k = e.value, l = { ...S.l }, era = l[k].t === 'a'; l[k] = e.checked ? { t: 'v', r: 300 } : { t: 'l', r: 200 }; const o = opuesto[k]; if (e.checked && era && l[o].t === 'l') l[o] = { t: 'a', r: 0 }; ocupa(() => terreno({ l }));
+});
+$('#estrecho button').addEventListener('click', () => salida().f?.());
+
+/* ---------- Paso 2: la casa ---------- */
+const icono = d => `<svg viewBox="${d[0]}" aria-hidden="true"><path d="${d[1]}"/></svg>`, dib = (k, m = 6) => { const q = P.MUEBLES[k]; return [`${-m} ${-m} ${q.w + 2 * m} ${q.h + 2 * m}`, q.d(q.w, q.h)]; };
+const PUERTA = ['-8 -8 116 116', 'M0 100H16M100 100V6A94 94 0 0 0 6 100M100 100h0'], VENTANA = ['-6 -6 112 112', 'M0 38H100V62H0zM0 50H100'];
+const FICHAS = [['dormitorio', dib('cama2')], ['bano', dib('inodoro')], ['bajo', ['-6 -6 112 112', 'M0 100V80H20V60H40V40H60V20H80V0H100V100zM66 60h18v14H66zM75 74a10 12 0 1 0 .1 0z']], ['cocina', dib('estufa')], ['sala', dib('sofa2')], ['comedor', dib('mesa4')], ['p', PUERTA], ['v', VENTANA], ['estar', dib('sillon')], ['balcon', ['-6 -6 112 112', 'M0 0V74H100V0M0 60H100M20 60V74M40 60V74M60 60V74M80 60V74']], ['terraza', dib('redonda')], ['vestidor', dib('closet', 10)], ['lavanderia', dib('lavadora')], ['medio', dib('lavamanos')], ['garaje', dib('auto', 16)], ['porche', dib('hamaca', 12)], ['patio', dib('arbol', 4)], ['+', ['-6 -6 112 112', 'M0 100V80H20V60H40V40H60V20H80V0H100V100zM10 30L40 0M40 0H22M40 0V18']], ['estudio', dib('escritorio')], ['pasillo', ['-6 -6 112 112', 'M28 0V100M72 0V100M50 84V22M38 36L50 20L62 36']], ['bodega', dib('estante')], ['local', dib('mostrador')], ['salacomedor', dib('mesa6')]];
+const RUBRO = { p: 'Puerta', v: 'Ventana', '+': 'Otra planta', bajo: 'Baño bajo escalera' }, ACC = { m: ['Muebles', dib('sillon')], p: ['Puerta', PUERTA], v: ['Ventana', VENTANA], g: ['Girar', ['0 0 24 24', 'M19 12a7 7 0 1 1-2.2-5.1M17 2v5h-5']], d: ['Duplicar', ['0 0 24 24', 'M8 8h12v12H8zM16 8V4H4v12h4']], x: ['Quitar', ['0 0 24 24', 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13']], l: ['Otro lado', ['0 0 24 24', 'M4 8h14M14 4l4 4-4 4M20 16H6M10 12l-4 4 4 4']], h: ['Abrir al revés', ['0 0 24 24', 'M12 3v18M8 7l-4 5 4 5M16 7l4 5-4 5']], e: ['Voltear', ['0 0 24 24', 'M12 3v18M8 7l-4 5 4 5M16 7l4 5-4 5']],
+  D: ['Mover puerta', ['0 0 24 24', 'M4 21h16M8 21V4h8v17M13.5 12.5h.1M3 9l-2 2.500L3 14M21 9l2 2.500L21 14']], X: ['Eje vertical', ['0 0 24 24', 'M12 8v13M12 2a3 3 0 1 1 0 6a3 3 0 0 1 0-6M3 15h5M5.5 12.5v5']], Y: ['Eje horizontal', ['0 0 24 24', 'M8 12h13M2 12a3 3 0 1 1 6 0a3 3 0 0 1-6 0M15 4v5M12.5 6.5h5']], c: ['Poner columna', ['0 0 24 24', 'M7 7h10v10H7zM12 1v6M12 17v6M1 12h6M17 12h6']], r: ['Como las demás', ['0 0 24 24', 'M5 12a7 7 0 1 0 2.2-5.1M7 2v5h5']] };
+const acc = (k, t = ACC[k][0]) => `<button type="button" class="util" data-act="acc-${k}">${icono(ACC[k][1])}<span>${t}</span></button>`;
+const medida = (et, k, v, cm) => `<div class="medida"><span id="et_${k}">${et}</span><div><button type="button" data-act="menos" data-k="${k}" aria-label="Reducir ${et.toLowerCase()}">−</button><input data-k="${k}"${cm ? ' data-cm="1"' : ''} inputmode="decimal" autocomplete="off" aria-labelledby="et_${k}" value="${cm ? coma(v) : M(v)}"><button type="button" data-act="mas" data-k="${k}" aria-label="Aumentar ${et.toLowerCase()}">+</button></div></div>`;
+const cab = (t, cierre = 'Listo') => `<div class="cab">${t}<button type="button" class="sec" data-act="listo">${cierre}</button></div>`, mide_ = t => `<button type="button" class="sec medi justo" data-act="hoja" aria-expanded="${mesa.dataset.hoja === 'larga'}">${t}</button>`;   // en el celular despliega las medidas
+const seg = (n, et, L, v) => `<div class="seg" role="radiogroup" aria-label="${et}">${L.map(([k, t]) => `<label><input type="radio" name="${n}" value="${k}"${String(k) === String(v) ? ' checked' : ''}><span>${t}</span></label>`).join('')}</div>`;
+const aqui = k => { const T = P.TIPOS[k]; return !T || !(S.k ? T.baja : T.alta); };   // qué cuartos van en esta planta
+function llenaCaja(c, o, que, otra) {                          // cambia el panel sin perder el foco ni el lugar de la lista
+  const act = document.activeElement, d = c.contains(act) ? act.dataset : null, busca = d && (d.act ? `[data-act="${d.act}"]${d.k ? `[data-k="${d.k}"]` : ''}` : d.agrega ? `[data-agrega="${d.agrega}"]` : d.k ? `input[data-k="${d.k}"]` : act.name && act.type === 'radio' ? `[name="${act.name}"]:checked` : null), x = $('.fichas', c)?.scrollLeft || 0, y = $('.panel').scrollTop;
+  c.innerHTML = o; if (c.dataset.que === que) { const f = $('.fichas', c); if (f) f.scrollLeft = x; } else if (!otra) $('.panel').scrollTop = 0; else $('.panel').scrollTop = y; c.dataset.que = que; if (busca) $(busca, c)?.focus({ preventScroll: true });
+}
+function chip() {                                              // cuántas cosas hay por revisar, a la vista aunque el panel esté corto
+  const c = $('#chip'), n = paso === 2 && !sel && !modo ? avisos.length + lejos.reduce((a, b) => a + b, 0) : 0; c.hidden = !n || mesa.dataset.hoja === 'larga'; c.textContent = n === 1 ? '1 aviso' : `${n} avisos`;
+}
+function panel2() {
+  const c = $('#caja'); if (!c || !S || paso !== 2) return; let o = '', que = ''; elige(!!(sel || modo));
+  if (modo === 'm') {
+    const r = cuarto(amoblando), L = piezas(), p = sel?.k === 'm' ? L[sel.i] : null, q = p && P.MUEBLES[p.k]; que = 'm' + r.t;
+    o = cab(`<h2>Muebles de ${N[r.id].n.toLowerCase()}</h2>`) + (p ? `<p class="ayuda">${q.n}, ${M(p.l || q.w)} × ${M(p.f || q.h)} m</p><div class="fila2">${q.l ? medida('Largo', 'l', p.l || q.w) : ''}<div class="utiles">${acc('g')}${acc('x')}</div></div>` : `<div class="fichas">${P.SURTIDO[r.t].map(k => `<button type="button" class="ficha" data-pieza="${k}">${icono(dib(k, P.MUEBLES[k].w / 12))}<span>${P.MUEBLES[k].n}</span></button>`).join('')}</div>`) + (r.f ? '<button type="button" class="enlace" data-act="sugeridos">Volver a los muebles sugeridos</button>' : '');
+  } else if (modo) { que = 'v'; o = cab(`<h2>${RUBRO[modo]}</h2>`, 'Cancelar') + `<p class="ayuda">${pistas[modo]}. Luego puedes arrastrarla o cambiar su ancho.</p>`; }
+  else if (sel?.k === 'v' && vano()) {
+    const v = vano(), n = { p: 'Puerta', a: 'Paso abierto', v: 'Ventana', g: 'Portón', c: 'Puerta corrediza' }[v.k], otro = v.n.find(i => i != null && i !== v.de), en = i => N[i].n.toLowerCase(); que = 's';
+    o = cab(`<h2>${v.ingreso ? 'Puerta de ingreso' : n}</h2>`) + `<p class="ayuda">${v.k === 'v' || otro == null ? `En ${en(v.de)}` : `Entre ${en(v.de)} y ${en(otro)}`}. <span class="amplio"> Arrástrala por la pared para moverla.</span></p><div class="fila2 hueco-f">${medida('Ancho', 'vano', v.b - v.a)}<div class="utiles">${v.k === 'p' ? acc('l') + acc('h') : ''}${v.k === 'a' ? `<button type="button" class="util" data-act="cierra">${icono(PUERTA)}<span>Poner puerta</span></button>` : ''}${acc('x')}</div></div>`;
+  } else if (sel?.k === 'c' && cuarto(sel.id)?.t === 'escalera') { que = 'z'; o = panelEscalera(cuarto(sel.id)); }
+  else if (sel?.k === 'c' && cuarto(sel.id)) {
+    const r = cuarto(sel.id), T = P.TIPOS[r.t], I = V.int.get(r.id); que = 'c';
+    o = cab(`<label class="tipo"><span class="oculto">Uso del cuarto</span><select data-act="tipo">${Object.entries(P.TIPOS).filter(([k]) => k === r.t || (aqui(k) && k !== 'escalera')).map(([k, t]) => `<option value="${k}"${k === r.t ? ' selected' : ''}>${k === r.t ? N[r.id].n : t.n}</option>`).join('')}</select></label>${mide_(`${M(I.w)} × ${M(I.h)}`)}`) +
+      `<div class="fila2 dos mas">${medida('Ancho', 'w', I.w)}${medida('Largo', 'h', I.h)}</div>` + (r.t === 'cocina' ? seg('ab', 'Tipo de cocina', [[1, 'Cocina abierta'], [0, 'Cerrada']], r.ab === 0 ? 0 : 1) : '') +
+      `<div class="utiles">${P.SURTIDO[r.t].length ? acc('m') : ''}${T.abierto ? '' : acc('p') + acc('v')}${acc('g')}${acc('d')}${acc('x')}</div>` + lista(avisos.filter(a => a.id === r.id));
+  } else {
+    const L = FICHAS.filter(([k]) => k === '+' ? S.np < 3 : k === 'bajo' ? S.np > 1 && !S.k && !S.es.b : aqui(k)); que = 'n' + S.k; o = `<div class="cab mas"><h2>${S.np > 1 ? `Arma la ${minus(nivel(S.k))}` : 'Arma tu casa'}</h2><button type="button" class="sec" data-act="ordena">Reacomodar</button></div><div class="fichas">${L.map(([k, d]) => `<button type="button" class="ficha" data-agrega="${k}">${icono(d)}<span>${RUBRO[k] || P.TIPOS[k].n}</span></button>`).join('')}</div>` + lista(avisos, lejos).replace('"avisos"', '"avisos mas"');
+  }
+  llenaCaja(c, o, que); chip(); const R = P.resumen(S); $('#cuentaCasa').innerHTML = R.area ? `<b>${m2(R.area)} m²</b>${S.np > 1 ? ` en ${S.np} plantas` : ' de construcción'}<span>: ${P.lista(S)}</span>.` : 'Agrega el primer cuarto.'; $('[data-p="2"] .btn[data-paso]').disabled = !P.plantas(S)[0].length;
+}
+const lista = (A, otras = []) => { const L = [...A.slice(0, 3).map(a => `<li>${a.id ? `<button type="button" data-ve="${a.id}">${a.m}</button>` : `<span>${a.m}</span><button type="button" data-agrega="${a.t}">Agregar</button>`}${a.k === 'acceso' ? `<button type="button" data-entrada="${a.id}">Dar entrada</button>` : ''}</li>`), ...otras.map((n, k) => n ? `<li><span>En la ${minus(nivel(k))} hay ${n === 1 ? 'algo' : `${n} cosas`} por revisar.</span><button type="button" data-planta="${k}" class="va">Ver</button></li>` : '')].filter(Boolean); return L.length ? `<ul class="avisos">${L.join('')}</ul>` : ''; };
+
+/* Escalera: tipo, ancho, huella y altura del piso. Los escalones salen solos, con contrahuella de hasta 18 cm. */
+const GRADAS = [['R', 'Recta'], ['L', 'En L'], ['U', 'En U'], ['C', 'En C']], tramo = () => Math.min(S.k, Math.max(0, S.np - 2));
+function panelEscalera(r) {
+  const E = V.esc.get(r.id), k = tramo(), desc = { R: 'un descanso', U: 'un descanso', L: 'un descanso', C: 'dos descansos' }[S.es.t], corto = S.es.an < 110 || (/[RU]/.test(S.es.t) && S.es.de < 110);
+  return cab(`<h2>Escalera</h2>${mide_('Medidas')}`) + seg('es', 'Tipo de escalera', GRADAS, S.es.t) + `<p class="ayuda mas"><b>${E.N} escalones de ${coma(E.h)} cm</b> para subir ${M(S.al[k])} m, con ${desc}. El límite es 18 cm.</p>` +
+    `<div class="fila2 dos mas">${medida('Ancho del tramo', 'an', S.es.an)}${/[RU]/.test(S.es.t) ? medida('Descanso', 'de', S.es.de) : medida('Huella', 'hu', S.es.hu)}${/[RU]/.test(S.es.t) ? medida('Huella', 'hu', S.es.hu) : ''}${medida(S.np > 2 ? `Piso a piso, ${k ? 'planta 2' : 'planta baja'}` : 'De piso a piso', 'al', S.al[k])}</div>` +
+    (S.np > 1 ? `<div class="debajo"><span class="tit"><span class="amplio">Debajo de la escalera</span><span class="justo">Debajo</span></span>${seg('bajo', 'Debajo de la escalera', [[0, 'Libre'], [1, 'Medio baño'], [2, 'Bodega']], S.es.b || 0)}</div>${notaBajo()}` : '') +
+    `<div class="utiles">${acc('g')}${acc('e')}${S.np > 1 && (bajo_()?.lados.length || 0) > 1 ? acc('D') : ''}${S.np < 2 ? acc('x') : ''}</div>` + (corto ? '<p class="nota mas">Lo usual es que tramos y descansos tengan al menos 1,10 m.</p>' : '') + lista(avisos.filter(a => a.id === r.id));
+}
+/* Medio baño o bodega debajo del último tramo, en la planta baja. El techo es la rampa: se avisa qué altura queda. */
+const enBaja = (D = S) => P.enPlanta(D, 0), bajo_ = (D = S) => D.es.b ? P.vanos(enBaja(D)).bajo : null;
+function notaBajo() { const B = bajo_(); return !B ? '' : `<p class="ayuda mas">Queda de ${M(B.medidas[0])} × ${M(B.medidas[1])} m. El techo sube de ${M(B.alto[0])} m al fondo a ${M(B.alto[1])} m en la punta.</p>`; }
+function ponBajo(v) {
+  const base = S; if (!v) { tocado = true; const D = { ...S, es: { ...S.es, b: undefined, bs: undefined } }; pon(D); return panel2(); }
+  const con = es => ({ ...base, es: { ...base.es, b: v, bs: undefined, ...es } }), sirve = D => { const q = enBaja(D), W = P.vanos(q), e = [...W.esc.values()][0]; if (!W.bajo?.puerta || !e || e.faltan || e.cabe < e.N) return false; for (let k = 1; k < D.np; k++) if ([...P.vanos(P.enPlanta(D, k)).esc.values()].some(x => x.faltan)) return false; return true; };
+  const E = enBaja().c.find(r => r.t === 'escalera'), g0 = P.orienta(enBaja(), E); let D = con({}); if (!sirve(D)) { const o = [4, 2, 6].map(k => k === 4 ? (g0 + 4) % 8 : k === 2 ? (g0 + 2) % 4 + (g0 > 3 ? 4 : 0) : ((g0 + 2) % 4 + (g0 > 3 ? 4 : 0) + 4) % 8).map(g => con({ g })).find(sirve); if (!o) { panel2(); return avisa(`Para ${v === 1 ? 'el baño' : 'la bodega'} hace falta que la punta del último tramo dé al hall o a la sala. Mueve la escalera o cambia su tipo.`); } D = o; }
+  tocado = true; const volteo = (D.es.g ?? g0) !== g0; if (S.k) { S = P.enPlanta(S, 0); hist[pos] = S; } pon(P.enPlanta(D, 0), { anima: volteo }); const e = S.c.find(r => r.t === 'escalera'); sel = { k: 'c', id: e.id }; pinta(); pisos(); panel2(); asoma(e.id);
+  const B = V.bajo; avisa(`${v === 1 ? 'Medio baño' : 'Bodega'} de ${M(B.medidas[0])} × ${M(B.medidas[1])} m bajo la escalera. Alto: ${M(B.alto[0])} m al fondo y ${M(B.alto[1])} m en la punta.${volteo ? ' Volteé la escalera para que tenga entrada.' : ''}`, 'Deshacer', () => vuelve(-1));
+}
+function ponEscalera(x, mal) {                                 // cambia tipo, medidas o giro y reacomoda lo que haga falta
+  const r = P.cambiaEscalera(S, x, tocado); tostada.hidden = true; if (!r) { avisa(mal || 'Esa escalera no entra en esta casa. Agranda la casa o prueba otro tipo.'); return panel2(); }
+  const y = P.daPasos(tocado ? S : null, { ...r.S, es: { ...S.es, ...x.es }, al: x.al || S.al }), D = y.S; if (y.quedan.length && tocado) { avisa('Con esa escalera no queda sitio para el hall. Agranda la casa o prueba otro tipo.'); return panel2(); } pon(D, { anima: true }); const e = S.c.find(q => q.t === 'escalera'); if (paso === 2 && e) { sel = { k: 'c', id: e.id }; pinta(); panel2(); } if (paso > 1) entera();
+  if (r.perdidos.length) avisa(`No quedó sitio para ${sobra(r.perdidos)}.`, 'Deshacer', () => vuelve(-1)); else if (r.que) avisa('Reacomodé los cuartos alrededor de la escalera.', 'Deshacer', () => vuelve(-1));
+}
+function cambiaAltura(k, v) { const al = S.al.map((a, i) => i === k ? v : a); ocupa(() => { ponEscalera({ al }, 'Con esa altura la escalera ya no entra. Agranda la casa o prueba otro tipo.'); llenaTerreno(true); }); }
+function miraEscalera(f) { const r = S.c.find(q => q.t === 'escalera'), g0 = P.orienta(S, r); for (let i = 0, o = g0; i < 8; i++) { o = f(o); const D = { ...S, es: { ...S.es, g: o } }, m = D.c.find(q => q.t === 'escalera'), t = P.vanos(D).esc.get(m.id); if (o !== g0 && t.cabe >= t.N && t.ancho) { tocado = true; return pon(D); } if (o === g0 && i) break; } const o = f(g0), giro = o % 2 !== g0 % 2; if (!giro) { tocado = true; return pon({ ...S, es: { ...S.es, g: o } }); } const s = P.gira(S, r.id); if (!s) return avisa('Girada no entra ahí. Muévela a un lugar con más espacio.'); confirma({ ...s, es: { ...S.es, g: o } }, { anima: true }); }
+
+/* Desde un aviso: primero las puertas solas; si no alcanza, un pasillo; si tampoco, la planta reacomodada. */
+function daEntrada(id) {
+  const falta = D => P.sinPaso(D).some(r => r.id === id), D = { ...S, c: S.c.map(r => r.id === id ? { ...r, m: 0, o: undefined } : r) }; if (cuarto(id).m && !falta(D)) { tocado = true; pon(D); return avisa(`${N[id].n} ya tiene su puerta.`, 'Deshacer', () => vuelve(-1)); }
+  const y = P.daPaso(D); if (y.S === D || (cuarto(id).t !== 'escalera' && falta(y.S)) || y.que === 'no') return avisa('No encontré por dónde abrirle paso. Acércalo al hall o quita otro cuarto.'); tocado = true; const e = [{ id, k: S.k }]; pon(y.S, { anima: true }); dicePaso({ que: y.que, eran: e, quedan: [] });
+}
+function quita(id) { const r = cuarto(id), n = N[id].n; if (r.t === 'escalera' && S.np > 1) return avisa('La escalera une las plantas. Para quitarla, deja la casa en una planta desde Terreno.'); const D = { ...S, c: S.c.filter(q => q !== r) };
+  if (r.t === 'pasillo') { const ya = P.sinPaso(S).map(q => q.id), L = P.sinPaso(D).filter(q => !ya.includes(q.id) && q.t !== 'pasillo'); if (L.length) return avisa(`Por ese ${n.toLowerCase()} se entra a ${quienes(L.map(q => ({ id: q.id, k: S.k }))) || `${L.length} cuartos`}. Si lo quitas, quedan sin entrada.`); }
+  sel = null; if (!confirma(D)) avisa(`Quitaste ${n.toLowerCase()}.`, 'Deshacer', () => vuelve(-1)); }
+function agrega(t) {
+  if (t === '+') return cambiaPlantas(S.np + 1); if (t === 'bajo') return ponBajo(1); if (t === 'p' || t === 'v') { modo = t; sel = null; pinta(); panel2(); return pista(t); }
+  const s = P.agrega(S, t), n = P.TIPOS[t].n.toLowerCase(); if (s) { sel = { k: 'c', id: s.id }; const dicho = confirma(s.S, { anima: true }); asoma(s.id); di(`${N[s.id]?.n || P.TIPOS[t].n} agregado`); return dicho || pista(1); }
+  if (t === 'pasillo') return avisa('Junto al hall no queda espacio libre. El pasillo se abre solo cuando a un cuarto le falta entrada, y se ensancha jalando su pared.');
+  let D = P.reacomoda(S, t); if (D) { const y = P.daPasos(null, D); D = y.quedan.length ? null : y.S; } if (D) avisa(`No queda espacio libre para ${n}.`, 'Reacomodar todo', () => { sel = null; confirma(D, { anima: true }); encuadra(true); }); else avisa(`No entra ${n} en esta planta. Achica o quita otro cuarto${S.np < 3 ? ', o agrega otra planta' : ''}.`); if (t === 'medio' && S.np > 1 && !S.k && !S.es.b) avisa('No queda espacio libre para medio baño, pero cabe bajo la escalera.', 'Ponerlo ahí', () => ponBajo(1));
+}
+function entera() { const F = P.marco(P.plantas(S).flat()); if (!F) return encuadra(true); const v = visible(), x = z.x + F.x, y = z.y + F.y; if (x < v.x0 || y < v.y0 || x + F.w > v.x1 || y + F.h > v.y1) encuadra(true); }   // si la casa creció y se sale, se vuelve a encuadrar
+function asoma(id) { const r = cuarto(id), v = visible(); if (!r) return; const x = z.x + r.x, y = z.y + r.y; if (x < v.x0 || y < v.y0 || x + r.w > v.x1 || y + r.h > v.y1) encuadra(true); }
+const PASO_ = { an: 5, de: 5, hu: 1, al: 10, me: 1, mi: 1, ca: 5, cb: 5, na: 5, nb: 5, dist: 5, ret: 10, vol: 10 };
+function cambia(k, s, exacto) {                                // botones + y −, o medida escrita; todo en cm
+  const d = s * (PASO_[k] || 10), otra = (v, a, b) => tope(exacto ?? v + d, a, b);
+  if (k === 'w' || k === 'h') { const e = k === 'w' ? 0 : 1, r = cuarto(sel.id), i = V.int.get(r.id)[k], D = P.mide(S, r.id, e, exacto ?? i + d); if (D === S) return avisa(d > 0 || exacto > i ? 'No hay espacio de ese lado. Mueve o achica un cuarto vecino.' : 'Más pequeño ya no se puede.'), panel2(); return confirma(D); }
+  if (k === 'vano') { const v = vano(), l = otra(v.b - v.a, 50, 600), base = P.quitaVano(S, V, v), r = cuarto(v.de), q = P.deCuarto(r, v), l1 = v.n[1] === v.de ? 1 : -1, s = P.ponVano(base, P.vanos(base), v.k, v.e ? (v.a + v.b) / 2 : v.c + l1, v.e ? v.c + l1 : (v.a + v.b) / 2, l, { g: q.g, h: q.h }); if (!s) return; tocado = true; sel = { k: 'v', de: s.id, m: s.i }; return pon(s.S); }
+  if (k === 'l') { const L = piezas(), p = L[sel.i], q = P.MUEBLES[p.k], l = otra(p.l || q.w, ...q.l), r = cuarto(amoblando), I = V.int.get(r.id), n = P.mueveMueble(r, V, L.map((m, i) => i === sel.i ? { ...m, l } : m), sel.i, ...centro(p), true), h = P.huella(n); if (h.w > I.w || h.h > I.h) return avisa('No entra más largo.'); return ponPiezas(r, L.map((m, i) => i === sel.i ? n : m)); }
+  if (k === 'ret' || k === 'vol') { const l = sel.l, L = S.l[l]; if (k === 'ret') return terreno({ l: { ...S.l, [l]: { ...L, r: Math.round(otra(L.r, 0, 2000)) } } }); return terreno({ vo: { ...S.vo, [l]: Math.round(otra(P.volado(S, l), 0, L.t === 'v' ? 200 : Math.min(200, L.r)) / 5) * 5 } }); }
+  if (k === 'an' || k === 'de') return ponEscalera({ es: { [k]: otra(S.es[k], 80, 240), g: undefined } }); if (k === 'hu') return ponEscalera({ es: { hu: otra(S.es.hu, 25, 40), g: undefined } }); if (k === 'al') return cambiaAltura(tramo(), Math.round(otra(S.al[tramo()], 220, 450)));
+  if (k === 'me' || k === 'mi') { const i = k === 'me' ? 0 : 1, pa = [...S.pa]; pa[i] = Math.round(otra(pa[i], 7, 25)); const y = P.daPasos(S, P.engrosa(S, pa)); if (y.quedan.length) { avisa('Con paredes tan gruesas el pasillo queda muy angosto.'); return panel3(); } tocado = true; return pon(y.S); }
+  if (k === 'ca' || k === 'cb') { const co = [...S.co]; co[k === 'ca' ? 0 : 1] = Math.round(otra(co[k === 'ca' ? 0 : 1], 15, 100)); return pon({ ...S, co }); }
+  if (k === 'na' || k === 'nb') { const n = nudo(), v = [n.a, n.b]; v[k === 'na' ? 0 : 1] = Math.round(otra(v[k === 'na' ? 0 : 1], 15, 100)); return pon(P.ponNodo(S, G, sel.i, sel.j, v)); }
+  if (k === 'dist') { const L = sel.e ? G.Y : G.X, i = sel.i, a = L[i - 1].c; return pon(ejeEn(sel.e, i, a + otra(L[i].c - a, 50, 2000))); }
+}
+const centro = p => { const h = P.huella(p); return [h.x + h.w / 2, h.y + h.h / 2]; };
+const HACE = {
+  deshacer: () => vuelve(-1), rehacer: () => vuelve(1), cerca: () => acerca(.75), lejos: () => acerca(1.33), centra: () => encuadra(true),
+  listo: () => { if (modo === 'm') return cierraMuebles(); modo = null; sel = null; pista(); pinta(); panel1(); panel2(); panel3(); },
+  hoja: () => hoja(!vertical.matches ? (mesa.dataset.hoja === 'baja' ? 'corta' : 'baja') : mesa.dataset.hoja === 'larga' ? 'corta' : 'larga'), menu: () => abreMenu($('#menu').hidden),
+  pantalla: () => { abreMenu(false); const d = document; d.fullscreenElement ? d.exitFullscreen() : d.documentElement.requestFullscreen({ navigationUI: 'hide' }).catch(() => avisa('Este navegador no permite la pantalla completa.')); },
+  instala: () => { abreMenu(false); if (!oferta) return avisa('En Safari toca Compartir y luego «Añadir a pantalla de inicio».'); oferta.prompt(); oferta = null; $('[data-act=instala]').hidden = true; },
+  nuevo: () => { abreMenu(false); ocupa(() => { const c = P.codifica(S), era = tocado; if (era) respalda(c); tocado = false; sel = null; modo = null; pon(P.casa({ ...P.nuevo(S.a, S.b), l: S.l, np: S.np, co: S.np > 2 ? [30, 30] : [25, 25] })); llenaTerreno(true); irA(2); avisa('Casa nueva en el mismo terreno.', 'Volver a la mía', () => { vuelve(-1); tocado = era; }); }); },
+  ordena: () => ocupa(() => { let D = P.reacomoda(S); if (D) { const y = P.daPasos(null, D); if (y.quedan.length <= P.sinPaso(S).length) D = y.S; } if (!D) return avisa('Todos esos cuartos no entran en esta planta. Quita alguno o reduce un retiro.'); sel = null; confirma(D, { anima: true }); encuadra(true); }),
+  'acc-m': () => abreMuebles(sel.id), 'acc-p': () => ponEn('p'), 'acc-v': () => ponEn('v'),
+  'acc-d': () => { const r = cuarto(sel.id), s = P.agrega(S, r.t, [r.w, r.h]); if (!s) return avisa('No queda espacio libre para otro igual.'); sel = { k: 'c', id: s.id }; confirma(s.S, { anima: true }); asoma(s.id); },
+  'acc-x': () => {
+    if (sel.k === 'c') return quita(sel.id); tocado = true; if (sel.k === 'v') { const v = vano(), D = P.quitaVano(S, V, v); sel = null; return pon(D); } if (sel.k === 'n') return pon(P.ponNodo(S, G, sel.i, sel.j, 0));
+    if (sel.k === 'e') { const D = P.quitaEje(S, G, sel.e, sel.i); if (!D) return avisa('Deja al menos dos ejes en cada sentido.'); sel = null; return pon(D); } const r = cuarto(amoblando), L = piezas().filter((_, i) => i !== sel.i); sel = null; ponPiezas(r, L);
+  },
+  'acc-g': () => {
+    if (sel.k === 'm') { const r = cuarto(amoblando), L = piezas(), p = L[sel.i], q = { ...p, r: (p.r + 1) % 4 }, n = P.mueveMueble(r, V, L.map((m, i) => i === sel.i ? q : m), sel.i, ...centro(p), true); return ponPiezas(r, L.map((m, i) => i === sel.i ? n : m)); }
+    if (sel.k === 'n') { const n = nudo(); return pon(P.ponNodo(S, G, sel.i, sel.j, [n.b, n.a])); } if (cuarto(sel.id).t === 'escalera') return miraEscalera(o => (o + 1) % 4 + (o > 3 ? 4 : 0));
+    const D = P.gira(S, sel.id); if (!D) return avisa('Girado no entra ahí. Muévelo a un lugar con más espacio.'); confirma(D, { anima: true });
+  },
+  'acc-D': () => { const B = bajo_(), L = B.lados, i = L.indexOf(B.puerta.lado); tocado = true; if (S.k) vePlanta(0); pon({ ...S, es: { ...S.es, bs: L[(i + 1) % L.length] } }); },
+  'acc-e': () => miraEscalera(o => (o + 4) % 8),
+  'acc-l': () => { const v = vano(), i = V.filter(q => q.de === v.de).indexOf(v), D = P.cambiaVano(S, V, v, { g: 1 - (v.g || 0) }); tocado = true; sel = { k: 'v', de: v.de, m: i }; pon(D); },
+  'acc-h': () => { const v = vano(), i = V.filter(q => q.de === v.de).indexOf(v), D = P.cambiaVano(S, V, v, { h: 1 - P.deCuarto(cuarto(v.de), v).h }); tocado = true; sel = { k: 'v', de: v.de, m: i }; pon(D); },
+  'acc-X': () => masEje(0), 'acc-Y': () => masEje(1), 'acc-c': () => pon(P.ponNodo(S, G, sel.i, sel.j, 1)), 'acc-r': () => pon(P.ponNodo(S, G, sel.i, sel.j, undefined)),
+  cierra: () => { const v = vano(), i = V.filter(q => q.de === v.de).indexOf(v), l = v.b - v.a, D = P.cambiaVano(S, V, v, { k: 'p', l: Math.min(90, l), d: P.deCuarto(cuarto(v.de), v).d + 5, g: 0 }); tocado = true; sel = { k: 'v', de: v.de, m: i }; pon(D); },
+  sugeridos: () => { sel = null; pon({ ...S, c: S.c.map(r => r.id === amoblando ? { ...r, f: undefined } : r) }); },
+  alinea: () => { const D = P.alinea(S, G); tocado = true; pon(D, { anima: true }); }, solas: () => { sel = null; pon({ ...S, e: undefined }); clava(); }
+};
+/* Menú del celular, pantalla completa e instalación como aplicación. */
+let oferta = null;
+function abreMenu(si) { const m = $('#menu'); if (m.hidden === !si) return; m.hidden = !si; $('#menuB').setAttribute('aria-expanded', si); if (si) $('a,button:not([hidden])', m).focus(); else if (m.contains(document.activeElement) || document.activeElement === document.body) $('#menuB').focus({ preventScroll: true }); }
+addEventListener('pointerdown', e => { if (!$('#menu').hidden && !e.target.closest('#menu,#menuB')) abreMenu(false); }, true);
+const suelta_ = matchMedia('(display-mode:standalone),(display-mode:fullscreen)');
+if (document.fullscreenEnabled) { const rot = () => { for (const b of $$('[data-act=pantalla]')) { b.hidden = suelta_.matches && !document.fullscreenElement; $('span', b).textContent = document.fullscreenElement ? 'Salir de pantalla completa' : 'Pantalla completa'; } }; rot(); document.addEventListener('fullscreenchange', rot); }
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); oferta = e; $('[data-act=instala]').hidden = false; }); addEventListener('appinstalled', () => { $('[data-act=instala]').hidden = true; });
+if (/iP(hone|ad|od)/.test(navigator.userAgent) && navigator.standalone === false && window.top === window) $('[data-act=instala]').hidden = false;
+function ponEn(k) {                                            // puerta o ventana en el cuarto elegido: en su pared más larga que la admita
+  const r = cuarto(sel.id), L = V.T.filter(t => t.n.includes(r.id) && (k === 'p' ? !t.n.every(i => cuarto(i)?.t === 'dormitorio') : t.f >= 0 && t.d >= 60)).sort((a, b) => (k === 'p' ? V.some(v => v.k !== 'v' && v.e === a.e && v.c === a.c) - V.some(v => v.k !== 'v' && v.e === b.e && v.c === b.c) : 0) || (b.b - b.a) - (a.b - a.a)), l = k === 'p' ? P.TIPOS[r.t].p || 90 : P.TIPOS[r.t].v || 100;
+  for (const f of [1, .7]) for (const t of L) { const m = (t.a + t.b) / 2, s1 = t.n[1] === r.id ? 2 : -2, s = P.ponVano(S, V, k, t.e ? m : t.c + s1, t.e ? t.c + s1 : m, Math.round(l * f / 10) * 10); if (s && s.id === r.id) { tocado = true; sel = { k: 'v', de: s.id, m: s.i }; return pon(s.S); } }
+  avisa(k === 'v' ? 'Ese cuarto no tiene una pared libre que dé al aire.' : 'No queda pared libre para otra puerta.');
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b || b.disabled) return; const d = b.dataset;
+  if (d.paso) { e.preventDefault(); irA(+d.paso); } else if (d.planta) vePlanta(+d.planta); else if (d.act === 'mas' || d.act === 'menos') cambia(d.k, d.act === 'mas' ? 1 : -1); else if (d.act && HACE[d.act]) HACE[d.act]();
+  else if (d.agrega) agrega(d.agrega); else if (d.ve) { sel = { k: 'c', id: +d.ve }; pinta(); panel2(); } else if (d.entrada) daEntrada(+d.entrada);
+  else if (d.pieza) { const r = cuarto(amoblando), L = piezas(), p = P.ponMueble(r, V, L, d.pieza); if (!p) return avisa('No entra: falta espacio libre junto a la pared.'); sel = { k: 'm', id: r.id, i: L.length }; ponPiezas(r, [...L, p]); }
+});
+document.addEventListener('change', e => {
+  const t = e.target; if (t.dataset.act === 'tipo') { confirma({ ...S, c: S.c.map(r => r.id === sel.id ? { id: r.id, t: t.value, x: r.x, y: r.y, w: r.w, h: r.h } : r) }); } else if (t.name === 'ab') { tocado = true; pon({ ...S, c: S.c.map(r => r.id === sel.id ? { ...r, ab: +t.value, m: 0, o: undefined } : r) }); }
+  else if (t.name === 'lado') ponLado(sel.l, t.value); else if (t.name === 'bajo') ponBajo(+t.value); else if (t.name === 'es') ocupa(() => ponEscalera({ es: { t: t.value, g: undefined } }, `La escalera ${TIPO_ES[t.value]} no entra en esta casa. Agranda la casa o prueba otro tipo.`)); else if (t.name === 'al') pon(ejeAl(sel.e, sel.i, +t.value));
+  else if (t.dataset.k && t.matches('.medida input')) { const v = num(t.value); if (v == null) { panel2(); panel3(); } else cambia(t.dataset.k, 0, t.dataset.cm ? v : Math.round(v * 100)); }
+});
+
+/* ---------- Paso 3: columnas ---------- */
+const nomEje = (e, i) => e ? String(i + 1) : P.letraEje(i);
+function dondeEje(e, i, corto) {                               // dónde quedó el eje, en palabras
+  const v = (e ? G.Y : G.X)[i], n = `Eje ${nomEje(e, i)}`; if (v.al == null) return i ? `${n} libre, a ${M(v.c - (e ? G.Y : G.X)[i - 1].c)} m del ${corto ? '' : 'eje '}${nomEje(e, i - 1)}` : `${n} libre`;
+  if (corto && v.al) return `${n} ${Math.abs(v.al) < 2 ? 'al ras' : 'por fuera'}, ${e ? (v.al < 0 ? 'atrás' : 'adelante') : v.al < 0 ? 'a la izquierda' : 'a la derecha'}`; const l = e ? (v.al < 0 ? 'hacia atrás' : 'hacia adelante') : (v.al < 0 ? 'a la izquierda' : 'a la derecha'); return !v.al ? `${n} al centro de la pared` : Math.abs(v.al) < 2 ? `${n} al ras de la pared, sobresale ${l}` : `${n} por fuera de la pared, ${l}`;
+}
+const ejeEn = (e, i, c) => P.mueveEje(S, G, e, i, c), ejeAl = (e, i, al) => { const v = (e ? G.Y : G.X)[i], w = v.al == null ? G.paredes[e].reduce((a, b) => Math.abs(b.w - v.c) < Math.abs(a.w - v.c) ? b : a).w : v.w; return P.mueveEje(S, G, e, i, w, al); };
+function masEje(e) { const r = P.agregaEje(S, G, e); if (!r) return avisa('Ya no hay espacio para otro eje en ese sentido.'); sel = { k: 'e', e, i: r.i }; pon(r.S); }
+const muestra = (al, e) => { const D = 16, w = 8, x = 24 + (Math.abs(al) === 1 ? Math.sign(al) * (D - w) / 2 : Math.sign(al) * (Math.abs(al) === 2 ? (D + w) / 2 : 0)); return `<svg viewBox="0 0 48 34" aria-hidden="true"><g${e ? ' transform="rotate(90 24 17)"' : ''}><path class="pa" d="M24 -8V42"/><rect class="co" x="${x - D / 2}" y="${17 - D / 2}" width="${D}" height="${D}"/></g></svg>`; };
+/* Los cuartos a los que una columna les tapa la puerta o la ventana, con su nombre y su planta. */
+const tapadas_ = () => P.tapadas(S, G).map(a => [a.n + (a.k !== S.k ? ` (${minus(nivel(a.k))})` : ''), a.que]);
+function panel3() {
+  const c = $('#cajaCol'); if (paso !== 3) return; if (!G) { c.innerHTML = ''; return; } let o, que;
+  if (sel?.k === 'e') {
+    const { e, i } = sel, L = e ? G.Y : G.X, v = L[i], A = e ? ['Por fuera, atrás', 'Al ras, sobresale atrás', 'Al centro de la pared', 'Al ras, sobresale adelante', 'Por fuera, adelante'] : ['Por fuera, a la izquierda', 'Al ras, sobresale a la izquierda', 'Al centro de la pared', 'Al ras, sobresale a la derecha', 'Por fuera, a la derecha']; que = 'e' + e;
+    o = cab(`<h2>Eje ${nomEje(e, i)}</h2>`) + `<p class="ayuda">${dondeEje(e, i).replace(/^Eje \S+ /, '').replace(/^./, t => t.toUpperCase())}. <span class="amplio">Arrástralo o elige cómo se apoya.</span></p>` + `<div class="seg dibujos" role="radiogroup" aria-label="Posición respecto a la pared">${[-2, -1, 0, 1, 2].map((al, k) => `<label title="${A[k]}"><input type="radio" name="al" value="${al}" aria-label="${A[k]}"${v.al === al ? ' checked' : ''}><span>${muestra(al, e)}</span></label>`).join('')}</div>` + `<div class="fila2 dos">${i ? medida(`Distancia al eje ${nomEje(e, i - 1)}`, 'dist', v.c - L[i - 1].c) : ''}<div class="utiles una">${acc('x', 'Quitar eje')}</div></div>`;
+  } else if (sel?.k === 'n' && nudo()) {
+    const k = nudo(), hay = G.K.includes(k); que = 'k' + hay;
+    o = cab(`<h2>${hay ? 'Columna' : 'Cruce'} ${nomEje(0, k.i)}${nomEje(1, k.j)}</h2>`) + (hay ? `<div class="fila2 dos">${medida('Ancho (cm)', 'na', k.a, 1)}${medida('Fondo (cm)', 'nb', k.b, 1)}</div><div class="utiles">${k.a !== k.b ? acc('g') : ''}${acc('x', 'Quitar columna')}${Array.isArray(k.f) ? acc('r') : ''}</div>` : `<p class="ayuda">Aquí no hay columna${k.no === 3 ? '' : ': quedaría suelta en medio de un ambiente'}.</p><div class="utiles">${acc('c')}</div>`);
+  } else {
+    const si = G.lin.filter(l => l.ok).length, cerca = G.lin.filter(l => !l.ok && Math.abs(l.d) <= 45), D = cerca.length ? P.alinea(S, G) : S, mejor = D !== S && P.columnas(D).lin.filter(l => l.ok).length > si, lo = P.minCol(S.np); P.usa(S); que = 'g';
+    o = `<div class="cab"><h2>${G.K.length} columnas<span class="amplio"> sobre ${G.X.length} × ${G.Y.length} ejes</span></h2>${mide_('Medidas')}</div><p class="mas">${si === G.lin.length ? 'Todas las paredes caen sobre un eje.' : `${si} de ${G.lin.length} paredes caen sobre un eje.`} La mayor distancia entre columnas es ${M(G.luz)} m.</p>` +
+      `<div class="botones">${mejor ? '<button type="button" class="sec" data-act="alinea">Alinear más paredes con los ejes</button>' : ''}${S.e ? '<button type="button" class="sec" data-act="solas">Ubicarlas solas otra vez</button>' : ''}</div>` +
+      `<div class="fila2 dos mas">${medida('Columna, ancho (cm)', 'ca', S.co[0], 1)}${medida('Columna, fondo (cm)', 'cb', S.co[1], 1)}${medida('Pared exterior (cm)', 'me', S.pa[0], 1)}${medida('Pared interior (cm)', 'mi', S.pa[1], 1)}</div><div class="utiles dos">${acc('X')}${acc('Y')}</div>` +
+      (() => { const A = tapadas_().map(([t, q]) => `${t}: una columna le tapa la ${q}. Mueve ese eje o arrímalo a un costado de la pared.`); if (G.luz > P.TOPE) A.push(`Hay ${M(G.luz)} m entre dos columnas. Más de 5 m pide vigas especiales: agrega un eje.`); if (Math.min(...S.co) < lo) A.push(`Para ${S.np === 1 ? 'una planta' : S.np === 2 ? 'dos plantas' : 'tres plantas'} parte de columnas de ${lo} × ${lo} cm o más.`); return A.length ? `<ul class="avisos">${A.map(a => `<li><span>${a}</span></li>`).join('')}</ul>` : ''; })() +
+      `<p class="nota mas">Es una ubicación de partida. ${S.np > 2 ? 'La norma simplificada de vivienda (NEC-SE-VIVIENDA) llega hasta dos pisos: con tres, la estructura completa se calcula aparte.' : `Parte de los límites de la norma de vivienda (NEC-SE-VIVIENDA): hasta dos pisos y 5 m entre columnas.${G.luz > 400 ? ' Sus secciones mínimas valen para luces de hasta 4 m.' : ''}`} Sección, acero y cimentación salen del cálculo estructural.</p>`;
+  }
+  elige(!!sel); llenaCaja(c, o, que);
+}
+let clavo; function clava() { if (quieto.matches) return; g.E.setAttribute('class', 'clava'); clearTimeout(clavo); clavo = setTimeout(() => g.E.setAttribute('class', ''), 1500); }
+
+/* ---------- Paso 4: la pregunta y el envío ---------- */
+const forma = $('#pedido'), pregunta = $('#pregunta'), hecho = $('#hecho');
+const enlace = m => ENLACE + P.codifica(S, m), lados_ = () => ['f', 'p', 'i', 'd'].map(k => `${P.LADOS[k].toLowerCase()} ${S.l[k].t === 'a' ? 'adosado' : M(S.l[k].r) + (S.l[k].t === 'v' ? ' (vía)' : '')}`).join(', ');
+const TIPO_ES = { R: 'recta', L: 'en L', U: 'en U', C: 'en C' };
+function ficha() {
+  const R = P.resumen(S), C = P.columnas(S), vue = 'fpid'.split('').filter(k => P.volado(S, k)).map(k => `${P.LADOS[k].toLowerCase()} ${M(P.volado(S, k))}`).join(', ');
+  const breve = `Terreno ${M(S.a)}×${M(S.b)} m; retiros: ${lados_()}. ${S.np > 1 ? `${S.np} plantas (${R.areas.map(m2).join('+')} m²)` : `${m2(R.area)} m²`}: ${P.lista(S)}.${S.np > 1 ? ` Escalera ${TIPO_ES[S.es.t]}.` : ''} ${C.K.length} columnas ${S.co.join('×')} cm.`;
+  return { R, C, breve, texto: `Terreno ${M(S.a)} × ${M(S.b)} m; retiros: ${lados_()}. ${S.np > 1 ? `${S.np} plantas, ${R.areas.map(m2).join(' + ')} m²` : `${m2(R.area)} m²`}: ${P.lista(S)}. ${S.np > 1 ? `Escalera ${TIPO_ES[S.es.t]} de ${M(S.es.an)} m${S.es.b ? ` con ${S.es.b === 1 ? 'medio baño' : 'bodega'} debajo` : ''}; pisos de ${S.al.slice(0, S.np - 1).map(v => M(v)).join(' y ')} m${vue ? `; volados: ${vue}` : ''}. ` : ''}${C.K.length} columnas de ${S.co.join('×')} cm; paredes de ${S.pa.join(' y ')} cm.` };
+}
+function panel4() { const R = P.resumen(S); $('#tuCasa').textContent = `Tu casa: ${S.np > 1 ? `${S.np} plantas y ` : ''}${m2(R.area)} m² con ${P.lista(S).replace(/(\d) /g, '$1\u00a0')}.`; $('#enlaceD').value = enlace(true); }
+const arriba = () => { panel.scrollTop = 0; $('.panel>[data-p]:not([hidden])').scrollTop = 0; };
+$('#siQuiero').addEventListener('click', () => { pregunta.hidden = true; forma.hidden = false; mesa.classList.add('pide'); (movil.matches ? $('h2', forma) : $('#p_nombre')).focus({ preventScroll: true }); arriba(); });   // en el celular no se abre el teclado de golpe
+const comparte = !!navigator.share && movil.matches; if (comparte) $('#copia').textContent = 'Compartir';
+$('#copia').addEventListener('click', async e => { const c = $('#enlaceD'), b = e.currentTarget; let ok = false; if (comparte) try { return await navigator.share({ title: 'Mi casa en ÁGILMENTE', url: c.value }); } catch (x) { if (x.name === 'AbortError') return; } try { await navigator.clipboard.writeText(c.value); ok = true; } catch (x) { c.select(); try { ok = document.execCommand('copy'); } catch (y) {} } b.textContent = ok ? 'Copiado' : 'Selecciónalo y cópialo'; setTimeout(() => b.textContent = comparte ? 'Compartir' : 'Copiar', 2600); });
+forma.addEventListener('submit', async e => {
+  e.preventDefault(); if (forma.website_url.value) return; const f = ficha(), n = f.R.n, v = k => forma[k].value.replace(/<[^>]*>/g, '').trim().substring(0, 200), boton = $('.enviar', forma), rot = boton.textContent, estado = $('.estado', forma);
+  const corto = enlace(true).length < 330 ? enlace(true) : enlace(false), extra = ['garaje', 'patio', 'lavanderia', 'local', 'estudio', 'porche', 'terraza', 'balcon', 'bodega'].filter(k => n[k]).map(k => P.TIPOS[k].n).join(', ');
+  const d = { action: 'saveLead', nombre: v('nombre'), cedula: '', telefono: v('telefono'), email: v('email'), canton: v('canton'), frente: String(S.a / 100), fondo: String(S.b / 100), terreno_regular: '', pisos: String(S.np), dormitorios: String(n.dormitorio || 0), banos: String((n.bano || 0) + (n.medio || 0)), espacios: extra, urgencia: '', subir_proyecto: 'Sí', comentarios: `${corto} ${f.breve}`.substring(0, Math.max(500, corto.length)), servicio: 'Planos' };
+  const w = AGIL.wa(['Hola ÁGILMENTE, diseñé mi casa en su web y quiero mis planos aprobados.', '', `Nombre: ${d.nombre}`, `Teléfono: ${d.telefono}`, `Cantón: ${d.canton}`, f.texto, '', `Mi diseño: ${enlace(true)}`].join('\n'));
+  $$('[data-wa-d]').forEach(a => a.href = w); boton.disabled = true; boton.textContent = 'Enviando…'; estado.hidden = true; const ok = await AGIL.enviar(d); boton.disabled = false; boton.textContent = rot;
+  if (ok) { forma.hidden = true; hecho.hidden = false; hecho.focus({ preventScroll: true }); arriba(); } else { estado.hidden = false; estado.scrollIntoView({ block: 'nearest' }); }
+});
+
+/* ---------- Pasos ---------- */
+function irA(n) {
+  if (n > 1 && !P.plantas(S)[0].length) { if (paso === 1) { const o = salida(); avisa(o.t, o.b, o.f); } return; } amoblando = null; paso = n; sel = null; modo = null; pista(); tostada.hidden = true; mesa.dataset.paso = n; hojas.base = vertical.matches ? 'corta' : hojas.base; elige(false); hoja(); $$('[data-p]').forEach(p => p.hidden = +p.dataset.p !== n); $$('.etapas [data-paso]').forEach(b => { b.removeAttribute('aria-current'); if (+b.dataset.paso === n) b.setAttribute('aria-current', 'step'); b.parentElement.classList.toggle('prox', +b.dataset.paso === n + 1); });
+  arriba(); mesa.classList.remove('pide'); if (n === 3 && S.k) { S = P.enPlanta(S, 0); hist[pos] = S; } deduce(); if (n === 1) llenaTerreno(true); if (n === 4) { pregunta.hidden = false; forma.hidden = true; hecho.hidden = true; panel4(); } pisos(); panel1(); panel2(); panel3(); chip(); encuadra(true); if (n === 3) { clava(); pista(5); } if (n === 2) pista(1); if (n === 1 && movil.matches) pista(6);
+}
+
+/* ---------- Arranque ---------- */
+/* Un diseño trabajado no se pierde al entrar con otras medidas o con el enlace de otra persona: queda como anterior y se puede volver a él. */
+function respalda(c) { if (c && guardado.lee('_suyo') && P.decodifica(c)) { guardado.pon(c, '_anterior'); return true; } }
+function anterior() { const c = guardado.lee('_anterior'), D = c && c !== P.codifica(S) && P.decodifica(c), b = $('#anterior'); b.hidden = !D; if (D) b.textContent = `Volver a mi diseño de ${M(D.a)} × ${M(D.b)} m${D.np > 1 ? `, ${D.np} plantas` : ''}`; return D; }
+function alAnterior() { const D = anterior(); if (!D) return; const c = P.codifica(S); if (tocado) guardado.pon(c, '_anterior'); tocado = true; S = D; sel = null; hist = []; pos = -1; deduce(); anota(); llenaTerreno(true); irA(2); }
+$('#anterior').addEventListener('click', alAnterior);
+function abre() {
+  let h = ''; try { h = decodeURIComponent(location.hash.slice(1)); } catch (e) {} try { h ||= sessionStorage.getItem('agilmente_terreno') || ''; sessionStorage.removeItem('agilmente_terreno'); } catch (e) {} const t = /^t(\d{3,4})x(\d{3,5})(?:p([123]))?$/.exec(h), d = /^d1/.test(h) && P.decodifica(h.slice(1)); let ini = 1, dice = ''; raiz = null;
+  const mio = guardado.lee() || ''; let vuelta = false; if (d) { S = d; tocado = true; ini = mio === h.slice(1) ? 1 : 3; if (ini === 3) { dice = 'Este es el diseño guardado en el enlace.'; vuelta = respalda(mio); } }
+  else { const a = P.decodifica(mio); if (t) { const [x, y, np] = [tope(+t[1], 500, 4000), tope(+t[2], 600, 10000), +(t[3] || 1)]; if (a && a.a === x && a.b === y && a.np === np) { S = a; tocado = true; } else { vuelta = respalda(mio); if (vuelta) dice = `Tu diseño de ${M(a.a)} × ${M(a.b)} m sigue guardado.`; tocado = false; S = P.casa({ ...P.nuevo(x, y), np, ...(np > 2 ? { co: [30, 30] } : {}) }); } ini = 2; } else if (a) { S = a; tocado = true; dice = 'Seguimos donde te quedaste.'; } else S = P.casa(P.nuevo()); }
+  const viejo = !d && tocado && guardado.lee('_v') !== '2'; guardado.pon('2', '_v');
+  if (/^d1/.test(h) && !d) dice = 'Ese enlace no se pudo leer. Puedes empezar uno nuevo aquí.';
+  hist = []; pos = -1; paso = ini; deduce(); anota(); llenaTerreno(true); if (!S.c.length) ini = 1; irA(ini); if (viejo) { const y = P.daPasos(null, S); if (y.que) { pon(y.S); encuadra(false); return avisa('Le abrí un hall a tu diseño: ahora a cada cuarto se entra sin cruzar otro.', 'Deshacer', () => vuelve(-1)); } } if (dice) vuelta ? avisa(dice, 'Abrir el mío', alAnterior) : avisa(dice, ini === 3 || !tocado ? '' : 'Empezar de nuevo', () => { respalda(P.codifica(S)); tocado = false; S = P.casa({ ...P.nuevo(S.a, S.b) }); deduce(); anota(); llenaTerreno(true); irA(1); });
+}
+new ResizeObserver(() => { const b = svg.getBoundingClientRect(); if (Math.abs(b.width - cw) > 1 || Math.abs(b.height - ch) > 1) { if (aMano && !gesto) { const n = u; cw = b.width; ch = b.height; vista = { ...vista, w: cw * n, h: ch * n }; caja(vista); } else if (S) encuadra(false); } }).observe(vivo);
+addEventListener('hashchange', () => { if (/^#(d1|t\d)/.test(location.hash) && location.hash.slice(2) !== P.codifica(S)) abre(); });
+abre(); mesa.classList.add('lista');
+}

@@ -1,0 +1,20 @@
+{
+ "name": "Ágilmente",
+ "short_name": "Ágilmente",
+ "start_url": "/",
+ "display": "browser",
+ "background_color": "#ffffff",
+ "theme_color": "#1C3472",
+ "icons": [
+  {
+   "src": "assets/icono-192.png",
+   "sizes": "192x192",
+   "type": "image/png"
+  },
+  {
+   "src": "assets/icono-512.png",
+   "sizes": "512x512",
+   "type": "image/png"
+  }
+ ]
+}

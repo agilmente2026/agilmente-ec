@@ -1,0 +1,1205 @@
+/* ÁGILMENTE. Motor del diseñador de casas: geometría y dibujo, sin tocar la pantalla.
+   Todo va en centímetros. El lote se mira desde arriba, con la vía abajo.
+   Los cuartos se miden entre ejes de pared, desde la esquina posterior izquierda de la zona edificable. */
+const Plano = (() => {
+let ME = 15, MI = 15, MURO = 15, CA = 25, CB = 25, KP = 105;     // del diseño activo: pared exterior, interior y la mayor; lados de la columna; pasillo entre ejes
+let ES = { t: 'U', an: 110, de: 110, hu: 30 }, AL = [280, 280, 280], NP = 1;   // escalera, altura de cada piso y número de plantas
+function usa(S) {
+  [ME, MI] = S.pa; MURO = Math.max(ME, MI); [CA, CB] = S.co; KP = 90 + MURO; ES = S.es; AL = S.al; NP = S.np;
+  const m = medidaEsc(), T = TIPOS.escalera; T.ide = [m.L + MURO, m.A + MURO]; T.area = m.L * m.A / 1e4; T.min = Math.min(m.L, m.A);
+}
+const EJE = [['x', 'w', 'y', 'h'], ['y', 'h', 'x', 'w']];
+const suma = (a, f) => a.reduce((s, v) => s + f(v), 0), topa = (v, a, b) => Math.max(a, Math.min(b, v)), cinco = v => Math.round(v / 5) * 5;
+
+/* min: lado mínimo libre. Dormitorio, baños, cocina, sala y comedor salen de los lineamientos del MIDUVI (2024).
+   area: área cómoda en m². luz: cuánto pesa quedarse sin ventana. */
+const TIPOS = {
+  sala:       { c: 's', n: 'Sala', fr: 6, min: 270, area: 14, prop: 1.6, cre: 4, luz: 6, v: 200, ide: [390, 390] },
+  salacomedor:{ c: 'u', n: 'Sala comedor', fr: 6, s: 'Sala com.', min: 270, area: 17.5, prop: 2, cre: 4, luz: 7, v: 200, ide: [390, 480] },
+  comedor:    { c: 'c', n: 'Comedor', min: 270, area: 9.6, prop: 1.6, cre: 2, luz: 1, v: 150, ide: [315, 330] },
+  cocina:     { c: 'k', n: 'Cocina', min: 150, area: 7.2, prop: 2.1, cre: 1.6, luz: 4.5, v: 120, ide: [255, 315] },
+  dormitorio: { c: 'd', n: 'Dormitorio', s: 'Dorm.', min: 220, area: 10, prop: 1.55, cre: 3, luz: 14, v: 150, p: 90, ide: [315, 330] },
+  bano:       { c: 'b', n: 'Baño', min: 120, area: 3.4, prop: 2.4, cre: .5, luz: .8, v: 60, p: 70, ide: [150, 240] },
+  medio:      { c: 'm', n: 'Medio baño', s: '½ baño', min: 90, area: 1.7, prop: 2.2, cre: .3, luz: .3, v: 50, p: 70, ide: [110, 165] },
+  lavanderia: { c: 'l', n: 'Lavandería', s: 'Lavand.', min: 130, area: 3.9, prop: 2.5, cre: .6, luz: 3, v: 80, p: 80, ide: [165, 240] },
+  pasillo:    { c: 'p', n: 'Pasillo', min: 90, area: 3, prop: 9, cre: 1, luz: 0, v: 0, p: 90, ide: [105, 300] },
+  estudio:    { c: 'e', n: 'Estudio', min: 200, area: 7.4, prop: 1.6, cre: 1.5, luz: 6, v: 120, p: 80, ide: [270, 285] },
+  escalera:   { c: 'z', n: 'Escalera', min: 90, area: 6, prop: 4.8, cre: .2, luz: 0, v: 0, ide: [315, 215] },
+  bodega:     { c: 'q', n: 'Bodega', min: 100, area: 2.8, prop: 2.2, cre: .4, luz: 0, v: 0, p: 80, ide: [165, 195] },
+  garaje:     { c: 'g', baja: 1, n: 'Garaje', fr: 14, min: 250, area: 15.8, prop: 2.3, cre: .3, luz: 0, v: 0, p: 80, ide: [315, 565] },
+  local:      { c: 't', baja: 1, n: 'Local comercial', fr: 14, s: 'Local', min: 250, area: 15, prop: 1.9, cre: 1, luz: 0, v: 0, p: 90, ide: [390, 420] },
+  porche:     { c: 'o', baja: 1, n: 'Porche', fr: 14, min: 100, area: 4.6, prop: 4, cre: .3, luz: 0, v: 0, abierto: 1, ide: [390, 165] },
+  estar:      { c: 'r', n: 'Sala de estar', s: 'Estar', min: 230, area: 8.5, prop: 1.9, cre: 2, luz: 4, v: 180, ide: [300, 315] },
+  vestidor:   { c: 'w', n: 'Vestidor', min: 120, area: 3.4, prop: 2.4, cre: .4, luz: 0, v: 0, p: 80, ide: [165, 225] },
+  balcon:     { c: 'n', n: 'Balcón', min: 80, area: 3.6, prop: 6, cre: .2, luz: 12, v: 0, p: 160, abierto: 1, alta: 1, ide: [315, 115] },
+  terraza:    { c: 'x', n: 'Terraza', min: 185, area: 13, prop: 2.6, cre: 3, luz: 9, v: 0, p: 160, abierto: 1, cielo: 1, alta: 1, ide: [390, 330] },
+  patio:      { c: 'i', baja: 1, n: 'Patio', min: 185, area: 6, prop: 2.2, cre: .5, luz: 0, v: 0, p: 90, abierto: 1, cielo: 1, ide: [300, 300] }
+};
+const LETRA = Object.fromEntries(Object.entries(TIPOS).map(([k, t]) => [t.c, k]));
+
+/* ---------- Terreno ---------- */
+const LADOS = { f: 'Frente', p: 'Atrás', i: 'Izquierda', d: 'Derecha' };
+const nuevo = (a = 1000, b = 2000) => ({ a, b, l: { f: { t: 'v', r: 300 }, p: { t: 'l', r: 200 }, i: { t: 'a', r: 0 }, d: { t: 'l', r: 200 } }, np: 1, vo: { f: 100, p: 0, i: 0, d: 0 }, pa: [15, 15], co: [25, 25], es: { t: 'U', an: 110, de: 110, hu: 30 }, al: [280, 280, 280], k: 0, pl: [[]], c: [], n: 1 });
+/* Un diseño tiene hasta tres plantas. S.c es la planta activa (S.k); las demás están en S.pl. */
+const plantas = S => Array.from({ length: S.np }, (_, i) => i === S.k ? S.c : S.pl[i] || []);
+const enPlanta = (S, k) => ({ ...S, pl: plantas(S), k, c: k === S.k ? S.c : S.pl[k] || [] });
+const volado = (S, k) => S.l[k].t === 'a' ? 0 : S.l[k].t === 'v' ? S.vo[k] : Math.min(S.vo[k], S.l[k].r);       // cuánto puede salir la planta alta sobre ese lado
+/* x,y: origen en el lote. W,H: zona edificable entre ejes de pared. X0..Y1: hasta dónde llega esta planta, con volados. g: paredes de las otras plantas, para alinear. */
+function zona(S) {
+  usa(S); const z = { x: S.l.i.r + ME / 2, y: S.l.p.r + ME / 2, W: S.a - S.l.i.r - S.l.d.r - ME, H: S.b - S.l.p.r - S.l.f.r - ME, X0: 0, Y0: 0, g: { x: [], y: [] } }; z.X1 = z.W; z.Y1 = z.H;
+  const F = S.k && marco(S.pl[0]); if (F) { z.X0 = F.x - volado(S, 'i'); z.X1 = F.x + F.w + volado(S, 'd'); z.Y0 = F.y - volado(S, 'p'); z.Y1 = F.y + F.h + volado(S, 'f'); }
+  if (S.np > 1) { const X = new Set(), Y = new Set(); plantas(S).forEach((C, i) => { if (i !== S.k) for (const r of C) { X.add(r.x).add(r.x + r.w); Y.add(r.y).add(r.y + r.h); } }); z.g = { x: [...X], y: [...Y] }; }
+  return z;
+}
+const aire = l => l.t === 'v' ? 9999 : l.r;                    // aire libre delante de una pared que da a ese lado
+
+/* ---------- Cuartos: choques, imán y paredes compartidas ---------- */
+const choca = (r, q) => r.x < q.x + q.w && q.x < r.x + r.w && r.y < q.y + q.h && q.y < r.y + r.h;
+const dentro = (r, z) => r.x >= z.X0 && r.y >= z.Y0 && r.x + r.w <= z.X1 && r.y + r.h <= z.Y1;
+function rendija(r, q) {                                       // separación inútil: dos paredes a menos de 45 cm
+  for (const [p, s, o, t] of EJE) if (r[o] < q[o] + q[t] && q[o] < r[o] + r[t]) { const g = Math.max(q[p] - r[p] - r[s], r[p] - q[p] - q[s]); if (g > 0 && g < 45) return true; }
+  return false;
+}
+/* Lugar válido más cercano a donde se suelta el cuarto. Prefiere alinearse con las paredes que ya existen. */
+function lugar(C, z, r, x, y, tope = Infinity) {
+  const O = C.filter(q => q.id !== r.id), can = [];
+  for (const [p, s] of EJE) {
+    const a = p === 'x' ? z.X0 : z.Y0, b = (p === 'x' ? z.X1 : z.Y1) - r[s], v = p === 'x' ? x : y; if (b < a) return null; const m = new Map([[topa(cinco(v), a, b), 0], [a, 1], [b, 1]]), pon = c => { if (c >= a && c <= b) m.set(c, 1); };
+    for (const q of O) { pon(q[p] - r[s]); pon(q[p] + q[s]); pon(q[p]); pon(q[p] + q[s] - r[s]); } for (const c of z.g[p]) { pon(c); pon(c - r[s]); }
+    can.push([...m].map(([c, i]) => [c, Math.abs(c - v), i]));
+  }
+  let g = null;
+  for (const [cx, dx, ix] of can[0]) for (const [cy, dy, iy] of can[1]) {
+    const n = Math.hypot(dx, dy) - (ix && dx < 45 ? 22 : 0) - (iy && dy < 45 ? 22 : 0);
+    if (n > tope || (g && n >= g.n)) continue;
+    const t = { ...r, x: cx, y: cy }; if (O.some(q => choca(t, q) || rendija(t, q))) continue;
+    g = { x: cx, y: cy, n };
+  }
+  return g;
+}
+const chico = t => TIPOS[t].min < 200 ? KP : 165;               // tamaño por debajo del cual ya no se deja reducir (entre ejes): donde aún entra una puerta
+/* Lo más que se puede reducir un cuarto en una dirección. La escalera conserva siempre lo que piden sus tramos. */
+function minimo(S, q, s) { if (q.t !== 'escalera') return Math.min(q[s], chico(q.t)); return Math.min(q[s], pide(S, q, s)); }
+const pide = (S, q, s) => { const m = medidaEsc(), g = orienta(S, q) % 2; return ((s === 'w') === !g ? m.L : m.A) + MURO; };   // lo que ocupa la escalera, entre ejes
+/* La pared que se arrastra mueve a todos los cuartos que la comparten. lado 0: borde menor; 1: borde mayor. */
+function pared(C, r, e, lado) {
+  const [p, s, o, t] = EJE[e], c = lado ? r[p] + r[s] : r[p], G = [new Set(), new Set()]; G[lado ? 0 : 1].add(r);
+  for (let sigue = true; sigue;) {
+    sigue = false;
+    for (const q of C) for (const k of [0, 1]) if ((k ? q[p] : q[p] + q[s]) === c && !G[k].has(q))
+      for (const v of G[1 - k]) if (v[o] < q[o] + q[t] && q[o] < v[o] + v[t]) { G[k].add(q); sigue = true; break; }
+  }
+  return { c, menor: [...G[0]], mayor: [...G[1]] };            // menor: cuartos antes de la pared; mayor: después
+}
+function muevePared(S, id, e, lado, c, exacto) {
+  const z = zona(S), C = S.c, r = C.find(q => q.id === id), [p, s, o, t] = EJE[e], G = pared(C, r, e, lado), en = new Set([...G.menor, ...G.mayor]);
+  const E = S.np > 1 && [...en].find(q => q.t === 'escalera'), suya = E && E.id === id, A0 = Math.max(e ? z.Y0 : z.X0, suya ? 0 : -1e9), B0 = Math.min(e ? z.Y1 : z.X1, suya ? (e ? z.H : z.W) : 1e9); let a = A0, b = B0;
+  for (const q of G.menor) a = Math.max(a, q[p] + minimo(S, q, s)); for (const q of G.mayor) b = Math.min(b, q[p] + q[s] - minimo(S, q, s));
+  const tapa = (u, v) => u[o] < v[o] + v[t] && v[o] < u[o] + u[t];
+  for (const q of C) if (!en.has(q)) {
+    if (q[p] >= G.c && G.menor.some(m => tapa(m, q))) b = Math.min(b, q[p]);
+    if (q[p] + q[s] <= G.c && G.mayor.some(m => tapa(m, q))) a = Math.max(a, q[p] + q[s]);
+  }
+  if (a > b) return S;
+  let d = topa(exacto ? Math.round(c * 2) / 2 : cinco(c), a, b); const imanes = exacto ? [] : [a, b, A0, B0, ...z.g[p]];
+  if (!exacto) for (const q of C) if (!en.has(q)) imanes.push(q[p], q[p] + q[s]);
+  for (const m of imanes) if (m >= a && m <= b && Math.abs(m - c) <= 14 && Math.abs(m - c) <= Math.abs(d - c) + 9) d = m;
+  let v = d - G.c, fija = false; if (!v) return S;
+  if (E && !suya && (G.menor.includes(E) ? v > 0 : v < 0)) {   // la escalera no se estira: hasta HOLGURA queda más amplia; de ahí en adelante, lo que sobra es pasillo
+    const sg = Math.sign(v), hasta = Math.max(0, Math.min(pide(S, E, s) + HOLGURA - E[s], sg > 0 ? (e ? z.H : z.W) - G.c : G.c)), otros = (sg > 0 ? G.mayor : G.menor).some(q => tapa(q, E));
+    if (Math.abs(v) > hasta) {
+      const paso = sg > 0 ? b - G.c : G.c - a, junto = C.some(q => q !== E && LIBRE.test(q.t) && tapa({ [o]: E[o] - 1, [t]: E[t] + 2 }, q) && (en.has(q) || (q[p] < Math.max(G.c, d) && Math.min(G.c, d) < q[p] + q[s])));
+      if (otros ? junto && paso >= KP && Math.abs(v) >= (hasta + KP) / 2 : Math.abs(v) >= 45) { fija = true; if (otros && Math.abs(v) < KP) v = sg * KP; } else v = sg * hasta;
+    }
+    if (!v) return S;
+  }
+  const N = { ...S, c: C.map(q => fija && q === E ? q : G.menor.includes(q) ? { ...q, [s]: q[s] + v } : G.mayor.includes(q) ? { ...q, [p]: q[p] + v, [s]: q[s] - v } : q) };
+  if (N.c.some((u, i) => en.has(C[i]) && N.c.some(q => q !== u && choca(u, q)))) return S;
+  if (fija) { const H = { id: N.n, t: 'pasillo', [p]: Math.min(G.c, G.c + v), [s]: Math.abs(v), [o]: E[o], [t]: E[t] }; if (Math.abs(v) >= KP && !N.c.some(q => choca(q, H)) && N.c.some(q => q !== E && LIBRE.test(q.t) && q.t !== 'escalera' && contacto(q, H) >= 88)) return { ...N, c: funde([...N.c, H]), n: N.n + 1 }; }
+  return N;
+}
+const HOLGURA = 60;
+/* ¿La pared se detuvo por la escalera? Para explicarlo mientras se arrastra. */
+function topaEscalera(S, id, e, lado, D, c) {
+  zona(S); const [p, s] = EJE[e], de = T => { const r = T.c.find(q => q.id === id); return lado ? r[p] + r[s] : r[p]; }, v = de(D), G = pared(S.c, S.c.find(q => q.id === id), e, lado), E = (c < v ? G.menor : G.mayor).find(q => q.t === 'escalera'); if (!E || Math.abs(c - v) < 30) return false;
+  const n = D.c.find(q => q.id === E.id); return n[s] - minimo(D, n, s) < 1;
+}
+/* Cambia una medida desde el panel: empuja la pared que tenga espacio. */
+function mide(S, id, e, medida) {
+  zona(S); const r = S.c.find(q => q.id === id), [p, s] = EJE[e], d = Math.max(chico(r.t) - r[s], medida - interiores(S.c).get(id)[s]); if (Math.abs(d) < .25) return S;
+  let m = S, f = Math.abs(d);
+  for (const k of [1, 0]) { const N = muevePared(S, id, e, k, k ? r[p] + r[s] + d : r[p] - d, true), q = N.c.find(u => u.id === id), g = Math.abs(r[s] + d - q[s]); if (g < f - .01) { f = g; m = N; } }
+  return m;
+}
+/* Medidas por dentro de cada cuarto: descuenta media pared exterior o interior según el lado. */
+function interiores(C, T = tramos(C)) {
+  const ab = Object.fromEntries(C.map(r => [r.id, !!TIPOS[r.t].abierto])), m = new Map(C.map(r => [r.id, { i: MI / 2, d: MI / 2, n: MI / 2, s: MI / 2 }]));
+  for (const { e, n: [a, b] } of T) if ((a == null || ab[a]) !== (b == null || ab[b])) { if (a != null) m.get(a)[e ? 's' : 'd'] = ME / 2; if (b != null) m.get(b)[e ? 'n' : 'i'] = ME / 2; }
+  return new Map(C.map(r => { const k = m.get(r.id); return [r.id, { x: r.x + k.i, y: r.y + k.n, w: r.w - k.i - k.d, h: r.h - k.n - k.s }]; }));
+}
+const cabe = (t, q) => q.w >= chico(t) && q.h >= chico(t) && Math.min(q.w, q.h) - MURO >= TIPOS[t].min * .8 && Math.max(q.w, q.h) - MURO >= Math.sqrt(TIPOS[t].area * 1e4) * .62;
+const baja = (S, q) => { const z = zona(S); return S.np < 2 || (q.x >= 0 && q.y >= 0 && q.x + q.w <= z.W && q.y + q.h <= z.H); };   // la escalera tiene que caber también en la planta baja
+function permuta(S, a, b) {                                    // intercambia el espacio de dos cuartos
+  const A = S.c.find(q => q.id === a), B = S.c.find(q => q.id === b); if (!cabe(A.t, B) || !cabe(B.t, A) || (A.t === 'escalera' && !baja(S, B)) || (B.t === 'escalera' && !baja(S, A))) return null;
+  const de = (q, r) => ({ ...q, x: r.x, y: r.y, w: r.w, h: r.h, m: 0, o: undefined });
+  return { ...S, c: S.c.map(q => q === A ? de(A, B) : q === B ? de(B, A) : q) };
+}
+function suelta(S, id, x, y, sobre) {                          // resultado de soltar el cuarto en x,y; sobre: cuarto que está bajo el dedo
+  if (sobre && sobre !== id) { const N = permuta(S, id, sobre); if (N) return { S: N, con: sobre }; }
+  const r = S.c.find(q => q.id === id), g = lugar(S.c, suelo(S, r), r, x, y); if (!g) return null;
+  return { S: { ...S, c: S.c.map(q => q === r ? { ...r, x: g.x, y: g.y } : q) }, n: g.n };
+}
+const suelo = (S, r, z = zona(S)) => r.t === 'escalera' && S.np > 1 ? { ...z, X0: Math.max(0, z.X0), Y0: Math.max(0, z.Y0), X1: Math.min(z.W, z.X1), Y1: Math.min(z.H, z.Y1) } : z;   // la escalera no sale de la planta baja
+function gira(S, id) {
+  const r = S.c.find(q => q.id === id), t = { ...r, w: r.h, h: r.w, m: 0, o: undefined }, g = lugar(S.c, suelo(S, r), t, r.x + (r.w - r.h) / 2, r.y + (r.h - r.w) / 2, 220);
+  return g && { ...S, c: S.c.map(q => q === r ? { ...t, x: g.x, y: g.y } : q) };
+}
+/* Cuarto nuevo: busca el hueco donde queda más pegado a la casa; si no hay, lo achica hasta su mínimo. */
+function agrega(S, t, med) {
+  const T = TIPOS[t], z = zona(S), [iw, ih] = med || T.ide, lo = T.min + MURO, F = marco(S.c);
+  for (const f of [1, .92, .84, .76, .68, .6]) {
+    let g = null;
+    for (const [w0, h0] of iw === ih ? [[iw, ih]] : [[iw, ih], [ih, iw]]) {
+      const r = { id: S.n, t, w: Math.max(lo, cinco(w0 * f)), h: Math.max(lo, cinco(h0 * f)) }; if (r.w > z.X1 - z.X0 || r.h > z.Y1 - z.Y0) continue;
+      const X = new Set([z.X0, z.X1 - r.w]), Y = new Set([z.Y0, z.Y1 - r.h]); for (const c of z.g.x) X.add(c).add(c - r.w); for (const c of z.g.y) Y.add(c).add(c - r.h);
+      for (const q of S.c) { for (const c of [q.x - r.w, q.x + q.w, q.x, q.x + q.w - r.w]) X.add(c); for (const c of [q.y - r.h, q.y + q.h, q.y, q.y + q.h - r.h]) Y.add(c); }
+      for (const x of X) for (const y of Y) {
+        const u = { ...r, x, y }; if (!dentro(u, z) || S.c.some(q => choca(u, q) || rendija(u, q))) continue;
+        let n = 0, toca = 0, pasa = t !== 'pasillo'; for (const q of S.c) { const k = contacto(u, q); toca += k; if (k > 70) n += VECINO[t]?.[q.t] || 0; if (k >= 88 && LIBRE.test(q.t) && q.t !== 'escalera') pasa = true; } if (!pasa) continue;
+        const N = F && marco([F, u]); n += toca / 60 - (N ? (N.w * N.h - F.w * F.h) / 4e4 : 0) + (/garaje|porche|local|balcon/.test(t) ? y / 60 : 0);
+        if (!g || n > g.n) g = { n, u };
+      }
+    }
+    if (g) return { S: { ...S, n: S.n + 1, c: [...S.c, infla(S.c, z, g.u)] }, id: S.n };
+  }
+  return null;
+}
+const VECINO = { dormitorio: { pasillo: 6, sala: 2, comedor: 2, bano: 2 }, bano: { pasillo: 6, dormitorio: 3, comedor: 1 }, medio: { sala: 3, pasillo: 4, comedor: 2 }, cocina: { comedor: 7, sala: 3, lavanderia: 2 }, comedor: { sala: 7, cocina: 6 }, sala: { comedor: 7 }, lavanderia: { cocina: 6, pasillo: 2 }, estudio: { sala: 4, pasillo: 4 }, garaje: { sala: 2, lavanderia: 2 }, porche: { sala: 9 }, bodega: { cocina: 3, lavanderia: 3, garaje: 2 }, escalera: { sala: 5, comedor: 4, pasillo: 4 }, patio: { comedor: 4, sala: 3, pasillo: 2 }, pasillo: { dormitorio: 3, sala: 2, comedor: 2, escalera: 6 }, local: { sala: 1 }, estar: { pasillo: 5, escalera: 5, balcon: 3 }, vestidor: { dormitorio: 8 }, balcon: { dormitorio: 6, estar: 6 }, terraza: { estar: 5, pasillo: 3, dormitorio: 3 } };
+const contacto = (r, q) => { for (const [p, s, o, t] of EJE) if (r[p] + r[s] === q[p] || q[p] + q[s] === r[p]) return Math.max(0, Math.min(r[o] + r[t], q[o] + q[t]) - Math.max(r[o], q[o])); return 0; };
+const marco = C => { if (!C.length) return null; const x = Math.min(...C.map(q => q.x)), y = Math.min(...C.map(q => q.y)); return { x, y, w: Math.max(...C.map(q => q.x + q.w)) - x, h: Math.max(...C.map(q => q.y + q.h)) - y }; };
+function infla(C, z, r) {                                      // estira hasta tocar lo que tenga a menos de 60 cm
+  for (const [p, s, o, t] of EJE) for (const k of [0, 1]) {
+    const c = k ? r[p] + r[s] : r[p]; let f = p === 'x' ? (k ? z.X1 : z.X0) : k ? z.Y1 : z.Y0, hay = false;
+    for (const q of C) if (r[o] < q[o] + q[t] && q[o] < r[o] + r[t]) { const v = k ? q[p] : q[p] + q[s]; if (k ? v >= c && v <= f : v <= c && v >= f) { f = v; hay = true; } }
+    const d = Math.abs(f - c); if (d && d < 60 && (hay || d < 45)) { const u = k ? { ...r, [s]: r[s] + d } : { ...r, [p]: r[p] - d, [s]: r[s] + d }; if (!C.some(q => choca(u, q))) r = u; }
+  }
+  return r;
+}
+
+/* ---------- Escalera ---------- */
+/* Contrahuella de hasta 18 cm: el número de escalones sale de la altura del piso. Cada descanso cuenta como un escalón.
+   Tipos: R recta con descanso al medio, L dos tramos en esquina, U dos tramos paralelos, C tres tramos con dos descansos. */
+const CONTRA = 18, subidas = k => { const n = Math.max(3, Math.ceil(AL[k] / CONTRA - 1e-9)); return { n, h: AL[k] / n }; };
+function medidaEsc() {                                         // espacio libre que necesita para el piso más alto
+  const N = Math.max(...AL.slice(0, Math.max(1, NP - 1)).map((_, k) => subidas(k).n)), { t, an, de, hu } = ES, f = Math.ceil((N - 2) / 2);
+  return t === 'R' ? { L: (N - 2) * hu + de, A: an } : t === 'L' ? { L: f * hu + an, A: (N - 2 - f) * hu + an } : t === 'U' ? { L: f * hu + de, A: 2 * an } : { L: Math.ceil((N - 6) / 2) * hu + an, A: 2 * an + 3 * hu };
+}
+/* En el dibujo base sube desde la izquierda (u=0) hacia la derecha. g: 0 a 3 cuartos de vuelta, +4 volteada. Lados: 0 atrás, 1 derecha, 2 adelante, 3 izquierda. */
+const ladosEsc = g => { const v = [3, 0, 1, 2][g % 4], c = [0, 1, 2, 3][g % 4], sale = { R: (v + 2) % 4, U: v, C: v, L: g > 3 ? (c + 2) % 4 : c }[ES.t]; return { entra: v, sale }; };
+function escalera(I, g, k) {                                   // I: rectángulo libre. Devuelve tramos, descansos, recorrido y cuántas subidas caben
+  const { t, an: W, de: E, hu: P } = ES, gi = g % 2, L = gi ? I.h : I.w, A = gi ? I.w : I.h, { n: N, h } = subidas(Math.min(k, AL.length - 1)), cab = d => Math.max(0, Math.floor(d / P + .001)), T = [], D = []; let cabe, ruta;
+  const flujo = (x, y, a, b, n, e) => T.push({ x, y, a, b, n, e });   // tramo: rectángulo a × b con n huellas; e 0: huellas a lo largo de u, 1: a lo largo de v
+  if (t === 'R') { const m = cab(L - E), q = Math.min(m, N - 2), n1 = Math.ceil(q / 2), n2 = q - n1, x = L - E - q * P; cabe = m + 2; flujo(x, 0, n1 * P, A, n1, 0); D.push([x + n1 * P, 0, E, A]); flujo(x + n1 * P + E, 0, n2 * P, A, n2, 0); ruta = [[Math.max(4, x - 20), A / 2], [L - 6, A / 2]]; }
+  else if (t === 'L') { const m1 = cab(L - W), m2 = cab(A - W), n1 = Math.min(m1, Math.max(N - 2 - m2, Math.ceil((N - 2) / 2))), n2 = Math.min(m2, N - 2 - n1), x = L - W - n1 * P, y = A - W - n2 * P; cabe = m1 + m2 + 2; flujo(x, A - W, n1 * P, W, n1, 0); D.push([L - W, A - W, W, W]); flujo(L - W, y, W, n2 * P, n2, 1); ruta = [[Math.max(4, x - 20), A - W / 2], [L - W / 2, A - W / 2], [L - W / 2, Math.max(6, y - 14)]]; }
+  else if (t === 'U') { const m = cab(L - E), n1 = Math.min(m, Math.ceil((N - 2) / 2)), n2 = Math.min(m, N - 2 - n1), x1 = L - E - n1 * P, x2 = L - E - n2 * P, b = Math.min(W, A / 2); cabe = 2 * m + 2; flujo(x1, A - b, n1 * P, b, n1, 0); D.push([L - E, 0, E, A]); flujo(x2, 0, n2 * P, b, n2, 0); ruta = [[Math.max(4, x1 - 20), A - b / 2], [L - E / 2, A - b / 2], [L - E / 2, b / 2], [Math.max(6, x2 - 14), b / 2]]; }
+  else { const b = Math.min(W, A / 2), m = cab(L - W), n2 = Math.max(0, Math.min(cab(A - 2 * b), N - 3)), q = N - 3 - n2, n1 = Math.min(m, Math.ceil(q / 2)), n3 = Math.min(m, q - n1), x1 = L - W - n1 * P, x3 = L - W - n3 * P; cabe = 2 * m + n2 + 3; flujo(x1, A - b, n1 * P, b, n1, 0); D.push([L - W, A - b, W, b]); flujo(L - W, b, W, A - 2 * b, n2, 1); D.push([L - W, 0, W, b]); flujo(x3, 0, n3 * P, b, n3, 0); ruta = [[Math.max(4, x1 - 20), A - b / 2], [L - W / 2, A - b / 2], [L - W / 2, b / 2], [Math.max(6, x3 - 14), b / 2]]; }
+  return { N, h, cabe, T, D, ruta, L, A, g, ancho: t === 'U' || t === 'C' ? A / 2 >= W - 1 : A >= W - 1, m: [['', `translate(${I.x} ${I.y})`], ['', `translate(${I.x + A} ${I.y})rotate(90)`], ['', `translate(${I.x + L} ${I.y + A})rotate(180)`], ['', `translate(${I.x} ${I.y + L})rotate(270)`]][g % 4][1] + (g > 3 ? `translate(0 ${A})scale(1 -1)` : ''), ...ladosEsc(g) };
+}
+/* ---------- Bajo la escalera ---------- */
+/* El último tramo deja un espacio debajo, en la planta baja. S.es.b: 1 medio baño, 2 bodega. El techo es la rampa: bajo al fondo y alto hacia donde termina de subir.
+   Devuelve { r: cuarto, P: muebles, puerta, muros, alto: [al fondo, en la punta], lados: por dónde puede ir la puerta, tapa: parte de la boca que ocupa } en medidas de la casa. */
+const LOSA = 15, TABIQUE = 10, ENTRA_BAJO = { pasillo: 9, estar: 7, sala: 6, salacomedor: 6, comedor: 3 };
+function bajoEscalera(S, T, tipo, E, I, r, V = []) {        // V: puertas y pasos que ya están; la de abajo no se les encima
+  const { an: W, hu, t } = ES, q = E.T[E.T.length - 1], G = E.g % 4, volteada = E.g > 3, { L, A } = E, m = (u, v) => { const w = volteada ? A - v : v; return G === 0 ? [I.x + u, I.y + w] : G === 1 ? [I.x + A - w, I.y + u] : G === 2 ? [I.x + L - u, I.y + A - w] : [I.x + w, I.y + L - u]; };
+  const caja = (u0, v0, u1, v1) => { const [a, b] = m(u0, v0), [c, d] = m(u1, v1); return { x: Math.min(a, c), y: Math.min(b, d), w: Math.abs(a - c), h: Math.abs(b - d) }; }, enCasa = s => ((volteada && s % 2 === 0 ? 2 - s : s) + G) % 4;
+  const hL = (suma(E.T.slice(0, -1), x => x.n) + E.T.length - 1) * E.h, sube = E.h / hu, baja = LOSA * Math.hypot(1, sube), b = q.b, media = MI / 2, llano = t === 'C' && hL - LOSA >= 150 ? W : 0;   // llano: el segundo descanso ya deja altura
+  let z, M, C, f, tapa = null;                                 // z: hueco libre; M: tabiques; C: puertas posibles [lado base, u0, v0, u1, v1]; f: del fondo hacia la punta
+  if (t === 'R') { z = [q.x, 0, L, A]; M = [[q.x - 5, -media, q.x - 5, A + media]]; f = [1, 0]; C = [[1, L, 0, L, A], [0, L - 78, 0, L - 8, 0], [2, L - 78, A, L - 8, A]]; }
+  else if (t === 'L') { z = [L - W + TABIQUE, 0, L, A - W]; M = [[L - W + 5, -media, L - W + 5, A - W + TABIQUE], [L - W, A - W + 5, L + media, A - W + 5]]; f = [0, -1]; C = [[0, z[0], 0, L, 0], [1, L, 8, L, 78], ...(L - W >= 85 ? [[4, L - W + 5, 8, L - W + 5, 78]] : [])]; }
+  else { const u1 = t === 'U' ? L - ES.de : L - W + llano; z = [0, 0, u1, b - TABIQUE]; M = [[-media, b - 5, u1 + (u1 < L ? TABIQUE : media), b - 5], ...(u1 < L ? [[u1 + 5, -media, u1 + 5, b]] : [])]; f = [-1, 0]; C = [[3, 0, 0, 0, b - TABIQUE], [0, 8, 0, 78, 0]]; const k = caja(0, 0, 1, b); tapa = enCasa(3) % 2 ? [k.y, k.y + k.h] : [k.x, k.x + k.w]; }
+  const R = caja(...z), largo = f[0] ? z[2] - z[0] : z[3] - z[1], ancho = f[0] ? z[3] - z[1] : z[2] - z[0], alto = d => d <= llano ? hL - LOSA : hL - baja + (d - llano) * sube; if (largo < 110 || ancho < 60 || alto(largo) < 190) return null;
+  let g = null; const lados = []; for (const [s0, u0, v0, u1, v1] of C) {
+    const s = s0 === 4 ? 4 : enCasa(s0), k = caja(u0, v0, u1, v1), e = k.h < k.w ? 1 : 0, punta = s0 === { R: 1, L: 0, U: 3, C: 3 }[t]; let [a, l] = e ? [k.x, k.w] : [k.y, k.h], lar = Math.min(70, l - 6), c, n, w, pasa; if (lar < 58) continue; a += (l - lar) / 2;
+    if (s === 4) { c = e ? k.y : k.x; n = [r.id, r.id]; w = TABIQUE; pasa = E.faltan ? 0 : 8; }
+    else { c = [r.y, r.x + r.w, r.y + r.h, r.x][s]; const x = T.find(x => x.e === e && x.c === c && x.n[s === 0 || s === 3 ? 1 : 0] === r.id && x.a <= a + .5 && x.b >= a + lar - .5); if (!x) continue; n = x.n; w = x.g; pasa = ENTRA_BAJO[tipo(x.n[0] === r.id ? x.n[1] : x.n[0])] || 0; }
+    if (!pasa || V.some(q => q.e === e && Math.abs(q.c - c) < 1 && q.a < a + lar + 6 && a - 6 < q.b)) continue; lados.push(s); const v = pasa + (punta ? .6 : 0) - (alto(largo - (punta ? 0 : 78)) < 190 ? 4 : 0) + (S.es.bs === s ? 50 : 0); if (!g || v > g.v) g = { v, s, e, c, a, b: a + lar, n, w, punta };
+  }
+  let puerta = null; if (g) {                                  // abre hacia adentro si queda sitio; la bisagra, del lado de la punta
+    const dentro_ = largo >= 200, [fx, fy] = m(z[0] + (z[2] - z[0]) / 2, z[1] + (z[3] - z[1]) / 2), mas = (g.e ? fy : fx) > g.c ? 1 : 0, [p0x, p0y] = m(...(t === 'R' ? [L, 0] : t === 'L' ? [L, 0] : [0, 0])), p0 = g.e ? p0x : p0y;
+    puerta = { k: 'p', e: g.e, c: g.c, a: g.a, b: g.b, de: r.id, n: g.n, f: -1, w: g.w, hacia: dentro_ ? mas : 1 - mas, g: Math.abs(g.b - p0) < Math.abs(g.a - p0) ? 1 : 0, bajo: 1, lado: g.s };
+  }
+  /* Inodoro al fondo, donde solo hay que sentarse; lavamanos contra el tabique o la pared de enfrente de la puerta. */
+  const P = [], pone = (k, u0, v0, u1, v1, s) => { const c = caja(u0, v0, u1, v1); P.push({ k, x: c.x - R.x, y: c.y - R.y, r: enCasa(s) }); }, mv = (z[1] + z[3]) / 2, mu = (z[0] + z[2]) / 2, frente = g && !g.punta && t === 'R' && g.s === enCasa(2) ? 0 : 2;
+  if (S.es.b === 1) {
+    if (t === 'R') { pone('inodoro', z[0], mv - 20, z[0] + 65, mv + 20, 3); if (largo >= 185) pone('lavamanos', z[0] + 72, frente ? A - 45 : 0, z[0] + 122, frente ? A : 45, frente); }
+    else if (t === 'L') { pone('inodoro', mu - 20, z[3] - 65, mu + 20, z[3], 2); if (largo >= 185) { const en = g && g.s === 4 ? 1 : 3; pone('lavamanos', en === 1 ? L - 45 : z[0], z[3] - 122, en === 1 ? L : z[0] + 45, z[3] - 72, en); } }
+    else { pone('inodoro', z[2] - 65, mv - 20, z[2], mv + 20, 1); if (largo >= 185) pone('lavamanos', z[2] - 122, z[3] - 45, z[2] - 72, z[3], 2); }
+  }
+  const tab = M.map(([u0, v0, u1, v1]) => { const [a, c] = m(u0, v0), [d, e] = m(u1, v1); return [a, c, d, e]; });
+  return { r: { id: -1, t: S.es.b === 2 ? 'bodega' : 'medio', ...R }, P, puerta, muros: tab, alto: [alto(0), alto(largo)], medidas: [Math.min(R.w, R.h), Math.max(R.w, R.h)], lados: [...new Set(lados)], tapa, largo };
+}
+const CIRCULA = { pasillo: 5, estar: 5, sala: 4, salacomedor: 4, comedor: 3.6, porche: 1, cocina: .6, estudio: .4 };
+const juntoA = (r, s, q) => { const v = s % 2, a = v ? (s === 1 ? r.x + r.w : r.x) : s ? r.y + r.h : r.y; return (v ? (s === 1 ? q.x : q.x + q.w) : s ? q.y : q.y + q.h) === a ? Math.max(0, v ? Math.min(r.y + r.h, q.y + q.h) - Math.max(r.y, q.y) : Math.min(r.x + r.w, q.x + q.w) - Math.max(r.x, q.x)) : 0; };
+/* Hacia dónde mira la escalera: la que la persona eligió, o la que deja entrada y salida junto a un paso en cada planta. */
+function orienta(S, r) {
+  if (S.es.g != null) return S.es.g; const P = plantas(S), m = medidaEsc(), boca = (C, s) => C.reduce((n, q) => { const c = CIRCULA[q.t]; return c ? Math.max(n, c * Math.min(1, juntoA(r, s, q) / 100)) : n; }, 0); let g = null;
+  for (let o = 0; o < 8; o++) {
+    const l = ladosEsc(o), L = (o % 2 ? r.h : r.w) - MURO, A = (o % 2 ? r.w : r.h) - MURO; let n = (L >= m.L - 3 && A >= m.A - 3 ? 12 : 0) - Math.abs(L - m.L) / 200 - (o > 3 ? .01 : 0);
+    for (let k = 0; k < Math.max(1, P.length - 1); k++) { n += boca(P[k], l.entra); if (P[k + 1]) n += boca(P[k + 1], l.sale); } if (!g || n > g.n) g = { n, o };
+  }
+  return g.o;
+}
+
+/* ---------- Casa de entrada: reparte los cuartos en el terreno ---------- */
+const cuenta = C => C.reduce((m, r) => (m[r.t] = (m[r.t] || 0) + 1, m), {});
+/* Qué hay a cada lado de un rectángulo (norte = atrás, sur = vía), en dos bits por lado: 0 otra cosa, 1 aire libre, 2 paso. */
+const lados = (n, s, e, o) => n | s << 2 | e << 4 | o << 6, hayLado = k => Array.from({ length: 256 }, (_, d) => [0, 2, 4, 6].some(b => (d >> b & 3) === k)), AIRE = hayLado(1), PASO = hayLado(2);
+const listas = {};
+function lista(L) {                                            // tipos, áreas acumuladas y órdenes posibles de un grupo de cuartos
+  const k = L.join(); if (listas[k]) return listas[k]; L = [...L]; const a = [0]; L.forEach((t, i) => a.push(a[i] + TIPOS[t].area + 1.2));
+  return listas[k] = { L, T: L.map(t => TIPOS[t]), a, area: a[L.length], get ordenes() { delete this.ordenes; return this.ordenes = ordena(L).map(lista); } };
+}
+const ordena = L => { if (L.length < 2) return [L]; const o = [], ya = new Set(); L.forEach((t, i) => { if (!ya.has(t)) { ya.add(t); ordena([...L.slice(0, i), ...L.slice(i + 1)]).forEach(r => o.push([t, ...r])); } }); return o; };
+function nota(T, w, h, D) {                                    // qué tan mal queda un cuarto de w × h con esos lados
+  const a = w - MURO, b = h - MURO, lo = Math.min(a, b), hi = Math.max(a, b), l = Math.log(a * b / 1e4 / T.area);
+  let n = (l < 0 ? 7 : 3) * l * l; if (lo < T.min) n += 9 + (T.min - lo) / 3; if (hi > lo * T.prop) n += (hi / lo - T.prop) * 3.5;
+  if (T.luz && !AIRE[D]) n += T.luz; if (T.fr && (D >> 2 & 3) !== 1) n += T.fr;
+  if ((T.p || T.c === 'k') && !PASO[D]) n += T.c === 'l' || T.c === 'q' ? .6 : 9;
+  return n;
+}
+/* Divide un rectángulo entre los cuartos i..j de la lista probando todos los cortes. guias y gx: paredes ya usadas a lo alto y a lo ancho, para que coincidan. */
+function corta(Q, i, j, y, w, h, D, guias, tope, x = 0, gx) {
+  if (j - i === 1) { const n = nota(Q.T[i], w, h, D); return n < tope ? { n } : null; }
+  let g = null;
+  for (let k = i + 1; k < j; k++) {
+    let ma = 0, mb = 0; for (let u = i; u < j; u++) if (u < k) ma = Math.max(ma, Q.T[u].min); else mb = Math.max(mb, Q.T[u].min); ma += MURO; mb += MURO;
+    for (let v = 0; v < 2; v++) {
+      const T = v ? w : h; if (ma + mb > T) continue; let q = topa(cinco(T * (Q.a[k] - Q.a[i]) / (Q.a[j] - Q.a[i])), ma, T - mb);
+      const L = v ? gx : guias, z = v ? x : y; if (L) for (const u of L) if (Math.abs(u - z - q) < (v ? 170 : 75) && u - z >= ma && u - z <= T - mb) { q = u - z; break; }
+      const p = v ? corta(Q, i, k, y, q, h, D & ~48, guias, tope, x, gx) : corta(Q, i, k, y, w, q, D & ~12, guias, tope, x, gx); if (!p) continue;
+      const s = v ? corta(Q, k, j, y, w - q, h, D & ~192, guias, tope - p.n, x + q, gx) : corta(Q, k, j, y + q, w, h - q, D & ~3, guias, tope - p.n, x, gx); if (!s) continue;
+      tope = p.n + s.n; g = { n: tope, v, q, k, p, s };
+    }
+  }
+  return g;
+}
+function arma(g, Q, i, j, x, y, w, h, c = []) {                // del corte a los rectángulos
+  if (j - i === 1) c.push({ t: Q.L[i], x, y, w, h });
+  else if (g.v) { arma(g.p, Q, i, g.k, x, y, g.q, h, c); arma(g.s, Q, g.k, j, x + g.q, y, w - g.q, h, c); }
+  else { arma(g.p, Q, i, g.k, x, y, w, g.q, c); arma(g.s, Q, g.k, j, x, y + g.q, w, h - g.q, c); }
+  return c;
+}
+function mejor(Qs, x, y, w, h, D, guias, tope) {               // el mejor orden de los cuartos dentro del rectángulo
+  let g = null, q; for (const Q of Qs) { const r = corta(Q, 0, Q.L.length, y, w, h, D, guias, tope); if (r) { g = r; q = Q; tope = r.n; } }
+  return g && { n: g.n, get c() { return arma(g, q, 0, q.L.length, x, y, w, h); } };
+}
+/* Fondos de una fila de cuartos de ancho w. Sin T devuelve el mínimo y lo cómodo; con T, los fondos que suman T. */
+function fila(L, w, T) {
+  const I = L.map(t => { const q = TIPOS[t], m = Math.max(q.min, cinco(q.area * 6400 / (w - MURO))) + MURO; return { m, i: Math.max(m, q.area * 1e4 / (w - MURO) + MURO), k: q.cre }; }), m = suma(I, i => i.m), d = suma(I, i => i.i);
+  if (T == null) return { m, d }; if (m > T) return null;
+  let s = 0, u = 0; return I.map(T <= d ? i => i.m + (i.i - i.m) * (T - m) / (d - m || 1) : i => i.i + i.k * (T - d) / suma(I, j => j.k)).map((c, j) => { s += c; const q = j === L.length - 1 ? T - u : cinco(s) - u; u += q; return q; });
+}
+function pila(L, x, y, w, h, n, s, e, o) {                     // cuartos uno detrás de otro; el primero queda adelante
+  const f = fila(L, w, h); if (!f) return null; let v = y + h, m = 0;
+  const c = L.map((t, i) => { m += nota(TIPOS[t], w, f[i], lados(i < L.length - 1 ? +(L[i + 1] === 'patio') : n, i ? +(L[i - 1] === 'patio') : s, e, o)); return { t, x, y: v -= f[i], w, h: f[i] }; });
+  return { n: m, c };
+}
+/* Dormitorios y baños intercalados, de adelante hacia atrás. Si el costado no tiene aire, un patio ventila a los del medio. */
+function intimos(d, b, aire) {
+  const o = new Map(); for (const f of [j => topa(Math.round(j * d / (b + 1)), 1, d), j => topa(Math.floor(j * d / (b + 1)), 1, d), j => Math.floor((j - 1) * d / b)]) { const L = Array(d).fill('dormitorio'); for (let j = b; j; j--) L.splice(d ? f(j) : 0, 0, 'bano'); o.set(L.join(), L); }
+  return [...o.values()].map(L => { const m = aire ? -1 : L.findIndex((t, i) => t === 'dormitorio' && i && i < L.length - 1); return m < 0 ? L : [...L.slice(0, m + 1), 'patio', ...L.slice(m + 1)]; });
+}
+const junta = (c, a, b) => { const A = c.filter(r => r.t === a), B = c.filter(r => r.t === b); return !A.length || !B.length || A.some(r => B.some(q => contacto(r, q) >= 95)); };
+/* Cuartos que no tocan ningún ambiente por donde se circula: obligarían a cruzar otro cuarto. */
+const encerrados = c => { const L = c.filter(q => LIBRE.test(q.t)), B = c.filter(q => q.t === 'bano'); return suma(c, u => { if (!/^(dormitorio|bano|medio|estudio|estar)$/.test(u.t) || L.some(q => q !== u && contacto(u, q) >= 85)) return 0; return u.t === 'bano' && B.some(b => b !== u && L.some(q => contacto(b, q) >= 85)) && c.some(q => q.t === 'dormitorio' && contacto(u, q) >= 85) ? .5 : 12; }); };
+/* Prueba varias maneras de armar la casa y devuelve la mejor: { n, c } o null.
+   lib: costados con aire {i, d, p}. prog: cuántos cuartos de cada tipo. */
+function reparte(z, lib, prog, Q = null) {
+  if (lib.i && !lib.d) { const r = reparte(z, { i: false, d: true, p: lib.p }, prog, Q && Q.map(q => ({ ...q, x: z.W - q.x }))); return r && { n: r.n, c: r.c.map(q => ({ ...q, x: z.W - q.x - q.w })) }; }
+  const W = z.W, H = Math.floor(z.H / 5) * 5, de = (...L) => L.flatMap(t => Array(prog[t] || 0).fill(t)), D = prog.dormitorio || 0, B = prog.bano || 0;
+  const frente = de('garaje', 'local'), extra = de('medio', 'bodega', 'estudio', 'patio', 'estar', 'vestidor'), serv = de('cocina', 'lavanderia'), social = de('salacomedor', 'comedor', 'escalera', 'sala', 'porche'), comer = prog.comedor ? 'comedor' : prog.salacomedor ? 'salacomedor' : 'sala';
+  if (!social.length || W < 240 || H < 285) return null;
+  const O = +lib.i, E = +lib.d, N = +lib.p, M = [], tope = () => M.length < 6 ? 60 : M[5].n, SO = [lista(social)];
+  function guarda(n, c) {
+    if (n >= tope()) return; if (Q) n += lejosDe(c, Q, z.H - Math.max(...c.map(r => r.y + r.h))); n += encerrados(c); if (!junta(c, 'cocina', comer)) n += 8; if (!junta(c, 'cocina', 'lavanderia') && !junta(c, 'pasillo', 'lavanderia')) n += 5;
+    if (n < tope()) { M.push({ n, c }); M.sort((a, b) => a.n - b.n); if (M.length > 6) M.pop(); }
+  }
+  const anchos = [...new Set([780, 900, 1080].map(v => Math.min(W, v)))], pierde = w => (W - w) / 500, hondos = (m, d) => [...new Set([d, d * .9, d * 1.12].map(v => cinco(topa(v, m, H))))].filter(v => v >= m && v <= H);
+
+  /* A. Lo íntimo en una franja junto al costado con aire; lo social al otro lado, y lo que sobra atrás con pasillo. */
+  for (const wt of anchos) for (const wp of [300, 270, 285, 315, 330, 360]) {
+    if (wt - wp < 285 || wp > wt * .56) continue;
+    for (let dq = 0; dq <= (wt - wp > 600 ? 2 : 1) && dq < Math.max(D, 1); dq++) for (let bq = 0; bq <= 1 && bq <= B; bq++) for (const L of intimos(D - dq, B - bq, lib.d)) for (const tres of wt - wp >= 555 ? [1, 0] : [0]) {
+      const LP = tres ? L : [...frente, ...L], LB = [...(tres ? [] : serv), ...extra, ...de('dormitorio').slice(0, dq), ...de('bano').slice(0, bq)], LS = tres ? [...frente, ...serv] : []; if (!LP.length || LB.length > 5 || (tres && !LS.length)) continue;
+      const f = fila(LP, wp); if (f.m > H) continue; const QB = lista(LB), GB = LB.length > 4 ? [QB, lista([...LB].reverse())] : QB.ordenes;
+      const ws = tres ? cinco(topa(lista(LS).area * 1e4 / Math.max(800, f.d) + 15, prog.garaje ? 285 : 240, 330)) : 0, wq = wt - wp - ws; if (wq < 285) continue;
+      for (const h of hondos(f.m, Math.max(f.d, ws ? fila(LS, ws).d : 0))) {
+        const P = pila(LP, wt - wp, 0, wp, h, N, 1, E, 2); if (!P || P.n >= tope()) continue;
+        const Q = ws ? pila(LS, 0, 0, ws, h, N, 1, 2, O) : { n: 0, c: [] }; if (!Q || P.n + Q.n >= tope()) continue;
+        const cortes = P.c.map(r => r.y), ult = P.c[P.c.length - 1];
+        for (const yf of LB.length ? cortes : [0]) {
+          const hf = h - yf; if (hf < 285 || (LB.length && yf < 150)) continue;
+          const F = mejor(SO, ws, yf, wq, hf, lados(LB.length ? 2 : N, 1, 2, ws ? 2 : O), cortes, tope() - P.n - Q.n); if (!F) continue;
+          const lejos = P.c.filter(r => TIPOS[r.t].p && !/garaje|local/.test(r.t) && r.y + r.h - yf < 100);
+          for (const modo of !lejos.length ? [0] : ult.t === 'dormitorio' && lejos.length > 1 ? [2, 1] : [1]) {   // 0 sin pasillo, 1 pasillo hasta el fondo, 2 el último dormitorio remata el pasillo
+            const wb = wq - (modo ? KP : 0), cola = modo === 2 ? ult.h : 0; if ((LB.length && wb < 165) || (modo && yf - cola < 95)) continue;
+            const n = P.n + Q.n + F.n + pierde(wt) + (modo ? .4 + (yf - cola) * KP / 4e4 : 0), G = LB.length ? mejor(GB, ws, 0, wb, yf, lados(N, 2, modo ? 2 : 0, ws ? 0 : O), cortes, tope() - n) : { n: 0, c: [] }; if (!G) continue;
+            guarda(n + G.n, [...F.c, ...G.c, ...P.c.map(r => r === ult && cola ? { ...r, x: r.x - KP, w: r.w + KP } : r), ...Q.c, ...(modo ? [{ t: 'pasillo', x: ws + wb, y: cola, w: KP, h: yf - cola }] : [])]);
+          }
+        }
+      }
+    }
+  }
+  /* B. Lo social adelante a todo el ancho; lo íntimo atrás, a los lados de un pasillo. C. Igual, pero sin pasillo: todo da a lo social. */
+  const co = prog.cocina || 0, QF = lista([...serv.slice(0, co), ...social, ...frente]), LA = [...serv.slice(co), ...extra], OF = QF.L.length > 4 ? [QF, lista([...QF.L].reverse())] : QF.ordenes, memo = {};
+  function delante(wt, hb, hf, px) {                           // lo social en la banda de adelante; el pasillo tiene que salir a la sala o al comedor
+    const k = wt + ',' + hf; if (!(k in memo)) memo[k] = mejor(OF, 0, 0, wt, hf, lados(2, 1, E, O), null, 40); const g = memo[k]; if (!g) return null;
+    const c = memo[k + 'c'] ||= g.c; return { n: g.n + (px != null && c.some(r => !r.y && r.x < px && px < r.x + r.w && !/sala|comedor/.test(r.t)) ? 9 : 0), c: c.map(r => ({ ...r, y: r.y + hb })) };
+  }
+  for (const wt of anchos) {
+    const hf0 = QF.area * 1e4 / wt, frentes = hb => [...new Set([hf0, hf0 * .85, H - hb].map(v => cinco(topa(v, 285, H - hb))))];
+    for (const xc of [0, 255, 285, 315, 345]) {
+      const wr = wt - xc - KP; if (wr < 225 || wr > 445 || (xc && wt < 600)) continue;
+      for (let dl = 0; dl <= (xc ? D : 0); dl++) for (let bl = 0; bl <= (xc ? B : 0); bl++) {
+        if (xc && !(dl + bl)) continue;
+        const A = xc ? [...LA, ...de('bano').slice(0, bl), ...de('dormitorio').slice(0, dl)] : [];
+        for (const R0 of xc ? [[...de('bano').slice(bl), ...de('dormitorio').slice(dl)]] : intimos(D, B, lib.d).map(L => [...LA, ...L])) {
+          if (!R0.length) continue; const a = fila(R0, wr), b = A.length ? fila(A, xc) : { m: 0, d: 0 }, m = Math.max(a.m, b.m); if (m > H - 285) continue;
+          for (const hb of new Set([Math.max(a.d, b.d), A.length ? (a.d + b.d) / 2 : a.d * .88, m].map(v => cinco(topa(v, m, H - 285))))) {
+            if (hb > H - 285) continue;
+            const R = pila(R0, xc + KP, 0, wr, hb, N, 0, E, 2), Q = A.length ? pila(A, 0, 0, xc, hb, N, 0, 2, O) : { n: 0, c: [] }; if (!R || !Q || R.n + Q.n >= tope()) continue;
+            const ult = R.c[R.c.length - 1];
+            for (const modo of ult.t === 'dormitorio' && R.c.length > 1 ? [1, 0] : [0]) {
+              const cola = modo ? ult.h : 0; if (hb - cola < 95 || (modo && Q.c.some(q => q.y + q.h < cola + 95))) continue;
+              for (const hf of frentes(hb)) { const F = delante(wt, hb, hf, xc + KP / 2), n = F && F.n + R.n + Q.n + pierde(wt) + .4 + (hb - cola) * KP / 4e4; if (F && n < tope()) guarda(n, [...F.c, ...R.c.map(r => r === ult && modo ? { ...r, x: r.x - KP, w: r.w + KP } : r), ...Q.c, { t: 'pasillo', x: xc, y: cola, w: KP, h: hb - cola }]); }
+            }
+          }
+        }
+      }
+    }
+    const QT = lista([...LA, ...de('bano', 'dormitorio')]); if (!QT.L.length || QT.L.length > 5) continue; const hb0 = QT.area * 1e4 / wt;
+    for (const hb of new Set([hb0, hb0 * .88, hb0 * 1.12, 330, 235].map(v => cinco(topa(v, 235, H - 285))))) { if (hb > H - 285) continue; const T = mejor(QT.ordenes, 0, 0, wt, hb, lados(N, 2, E, O), null, tope()); if (T) for (const hf of frentes(hb)) { const F = delante(wt, hb, hf), n = F && F.n + T.n + pierde(wt); if (F && n < tope()) guarda(n, [...F.c, ...T.c]); } }
+  }
+  /* De las mejores, gana la que además resuelve bien puertas y ventanas. */
+  let g = null; const S = { a: 9999, b: 9999, np: 1, k: 0, pl: [], pa: [ME, MI], co: [CA, CB], es: ES, al: AL, vo: {}, l: { f: { t: 'v', r: 300 }, p: { t: 'l', r: N * 200 }, i: { t: 'l', r: O * 200 }, d: { t: 'l', r: E * 200 } }, _z: z };
+  z = { ...z, X0: 0, Y0: 0, X1: W, Y1: z.H, g: { x: [], y: [] } }; S._z = z;
+  for (const m of M) {
+    if (g && m.n >= g.n) break; const f = z.H - Math.max(...m.c.map(r => r.y + r.h)), c = m.c.map((q, i) => ({ ...q, id: i + 1, y: q.y + f })), V = vanos({ ...S, c }), R = Object.fromEntries(c.map(r => [r.id, r.t]));
+    const n = m.n + suma(revisa({ ...S, c }, V), a => ({ acceso: 12, luz: 3, min: 3 })[a.k] || 0) + suma(V.filter(v => v.k === 'p' && v.n[0] != null && v.n[1] != null), v => Math.max(0, 5 - (PASA[R[v.de]]?.[R[v.n[0] === v.de ? v.n[1] : v.n[0]]] || 0)) * .7);
+    if (g && n >= g.n) continue; const G = columnas({ ...S, c }), t = n + G.sueltas * 2 + (G.luz > TOPE ? 2 : 0) + 12 * G.tapa; if (!g || t < g.n) g = { n: t, c };
+  }
+  return g;
+}
+/* Programas de más completo a más sencillo; el número es lo que cuesta renunciar a algo. */
+const CASAS = [['scklbbddd', 1], ['sckbbddd', 3], ['scklbddd', 4], ['uklbddd', 6], ['scklbdd', 7], ['uklbdd', 8], ['ukbdd', 10], ['uklbd', 14.5], ['ukbd', 15]];
+const programa = s => [...s].reduce((m, c) => (m[LETRA[c]] = (m[LETRA[c]] || 0) + 1, m), {});
+const aires = S => ({ i: aire(S.l.i) >= 100, d: aire(S.l.d) >= 100, p: aire(S.l.p) >= 100 });
+function casa(S) {                                             // la casa que se ubica sola al escribir el terreno
+  if (S.np > 1) return casaPisos(S);
+  const z = zona(S), A = z.W * z.H / 1e4; let g = null, k = 0;
+  for (const [s, cuesta] of CASAS) {
+    if (g && cuesta >= g.n) continue;
+    if (lista([...s].map(c => LETRA[c])).area * (s.length > 6 ? 1.05 : .8) > A) continue;
+    const r = reparte(z, aires(S), programa(s)); if (r && (!g || r.n + cuesta < g.n)) g = { n: r.n + cuesta, c: r.c, s }; if (r && ++k > 2) break;
+  }
+  const D = g && { ...S, c: g.c, n: g.c.length + 1, _s: g.s, _n: g.n }; return D && !sinPaso(D).length ? D : { ...S, c: [], n: 1 };   // si a algún cuarto no hay cómo entrar, ahí no cabe
+}
+
+/* ---------- Dos y tres plantas ---------- */
+/* Con la escalera fija, cada planta se arma en franjas: atrás (B), al medio junto al pasillo (M), al otro lado de la escalera (O) y adelante (F). */
+const DONDE = [
+  { sala: 'F', salacomedor: 'F', comedor: 'BF', cocina: 'BFM', lavanderia: 'BMO', medio: 'MBFO', bano: 'MBFO', dormitorio: 'BF', estudio: 'FBM', garaje: 'F', local: 'F', porche: 'F', bodega: 'MOB', patio: 'BO', estar: 'BF', vestidor: 'MB' },
+  { dormitorio: 'BF', bano: 'MBFO', medio: 'MBFO', balcon: 'FB', terraza: 'FB', estar: 'FBM', estudio: 'FBM', vestidor: 'MBF', lavanderia: 'MBO', bodega: 'MOB', cocina: 'BF', comedor: 'BF', sala: 'FB', salacomedor: 'FB' }
+];
+function entrada(p, C, hall) {                                 // cuánto cuesta entrar a un cuarto en esa posición
+  const toca = t => C.some(q => q !== p && t.test(q.t) && contacto(p, q) >= 90), h = contacto(p, hall) >= 90;
+  if (p.t === 'cocina') return toca(/comedor/) ? 0 : h || toca(/^sala$/) ? 5 : 20; if (h) return 0; if (p.t === 'lavanderia' && toca(/cocina/)) return 0;
+  if (/balcon|terraza/.test(p.t)) return toca(/dormitorio|estar|sala/) ? 0 : 9; if (/vestidor|bano/.test(p.t) && toca(/dormitorio/)) return 1.2;
+  return toca(/^(sala|comedor|salacomedor|estar)$/) ? .4 : /porche|garaje|local|patio/.test(p.t) ? 0 : 20;
+}
+/* Q: dónde estaba cada cuarto; cuesta alejarlo de ahí. */
+const lejosDe = (C, Q, dy = 0) => Q ? suma(C, u => { let m = 5; for (const q of Q) if (q.t === u.t) m = Math.min(m, Math.hypot(u.x + u.w / 2 - q.x, u.y + dy + u.h / 2 - q.y) / 100); return m * .9; }) : 0;
+/* R: contorno { x0, y0, x1, y1 }. E: escalera. A: lados con aire { n, s, e, o }. k: 0 baja, 1 altas. ya: memoria entre llamadas. */
+function porBandas(R, E, A, k, prog, tope = 60, ya = new Map(), pie = false, hacia = 0, sitios = null) {
+  const der = R.x1 - E.x - E.w, izq = E.x - R.x0, lado = hacia > 0 && der >= KP ? 1 : hacia < 0 && izq >= KP ? -1 : der >= izq ? 1 : -1, libre = lado > 0 ? der : izq, hayB = E.y - R.y0 >= 135, hayF = R.y1 - E.y - E.h >= 135, m0 = hayB ? E.y : R.y0, m1 = hayF ? E.y + E.h : R.y1, w = R.x1 - R.x0; if (libre < KP) return null;
+  const largo = E.h > 480, van = t => DONDE[k][t] + (largo && /dormitorio|comedor|cocina|estudio|estar/.test(t) && !DONDE[k][t].includes('M') ? 'M' : ''), L = Object.keys(prog).filter(t => t !== 'escalera' && t !== 'pasillo' && prog[t] && DONDE[k][t]).sort((a, b) => DONDE[k][a].length - DONDE[k][b].length).flatMap(t => Array(prog[t]).fill(t)); let g = null;
+  for (const wh of new Set([KP, 150, 195, 240].filter(v => v === KP || v <= libre).map(v => libre - v < 120 ? libre : v))) {
+    const hall = { t: 'pasillo', x: lado > 0 ? E.x + E.w : E.x - wh, y: m0, w: wh, h: m1 - m0 }, xm = lado > 0 ? hall.x + wh : R.x0, xo = lado > 0 ? R.x0 : E.x + E.w, gx = [hall.x + wh / 2, hall.x, hall.x + wh], reg = {
+      B: { x: R.x0, y: R.y0, w, h: hayB ? E.y - R.y0 : 0, D: lados(A.n, 2, A.e, A.o) }, F: { x: R.x0, y: m1, w, h: hayF ? R.y1 - m1 : 0, D: lados(2, A.s, A.e, A.o) },
+      M: { x: xm, y: m0, w: libre - wh, h: m1 - m0, D: lados(hayB ? 0 : A.n, hayF ? 0 : A.s, lado > 0 ? A.e : 2, lado > 0 ? 2 : A.o) }, O: { x: xo, y: m0, w: lado > 0 ? izq : der, h: m1 - m0, D: lados(hayB ? 0 : A.n, hayF ? 0 : A.s, lado > 0 ? 0 : A.e, lado > 0 ? A.o : 0) } };
+    const usa_ = { B: [], F: [], M: [], O: [] }, vale = l => reg[l].w >= 105 && reg[l].h >= 105;
+    function franja(l) {                                       // lo mejor que se puede hacer con esos cuartos en esa franja
+      const q = reg[l], T = usa_[l], a = q.w * q.h / 1e4; if (!T.length) return { n: a > .3 ? (l === 'M' || l === 'O' ? a * .9 : 8 + a * .5) : 0, c: [] };
+      const c = `${l}${q.x},${q.w},${q.h},${q.D},${hall.x},${wh},${k},${pie},${T.join()}`; if (ya.has(c)) return ya.get(c); let v = null; const Q = lista(T), p = a / Q.area;
+      if (p > .58 && p < (largo ? 2.3 : l === 'M' || l === 'O' ? 3.4 : 2.3)) { const lo = { ...hall, y: hall.y - q.y }; for (const o of Q.ordenes) for (const G of T.length > 1 ? [gx, null] : [null]) { const r = corta(o, 0, T.length, 0, q.w, q.h, q.D, null, v ? v.n : 40, q.x, G); if (!r) continue; const C = arma(r, o, 0, T.length, q.x, 0, q.w, q.h), n = r.n + lejosDe(C, sitios, q.y) + suma(C, u => entrada(u, C, lo)) + (pie && l === 'F' && !C.some(u => (CIRCULA[u.t] || 0) >= 1 && u.y === 0 && Math.min(u.x + u.w, E.x + E.w) - Math.max(u.x, E.x) >= 90) ? 18 : 0); if (!v || n < v.n) v = { n, c: C }; } }
+      ya.set(c, v); return v;
+    }
+    const base = .4 + wh * hall.h / 3e4;
+    (function reparto(i, min) {
+      if (i === L.length) { let n = base; const c = []; for (const l of 'FBMO') { const f = franja(l); if (!f || (n += f.n) >= tope) return; for (const r of f.c) c.push({ ...r, y: r.y + reg[l].y }); } const B = c.filter(r => r.t === 'bano'); if (B.length && c.filter(r => r.t === 'dormitorio').length > 1 && !B.some(b => contacto(b, hall) >= 90 || c.some(q => LIBRE.test(q.t) && contacto(b, q) >= 90))) { n += 14; if (n >= tope) return; } tope = n; g = { n, c: [...c, hall] }; return; }   // al menos un baño se abre al hall
+      const t = L[i], O = van(t); for (let j = i && L[i - 1] === t ? min : 0; j < O.length; j++) { const l = O[j]; if (!vale(l) || usa_[l].length > 3) continue; usa_[l].push(t); reparto(i + 1, j); usa_[l].pop(); }
+    })(0, 0);
+  }
+  return g;
+}
+const BAJAS = [['scklbd', 0], ['scklme', .6], ['scklm', 1.6], ['sckbd', 2.2], ['sckm', 3.4], ['sckb', 3.8], ['uklm', 4.4], ['ukm', 5.6], ['ukb', 6], ['ukl', 9], ['uk', 11]], ALTAS = [['dddbbn', 0], ['dddbbr', .4], ['dddbb', .7], ['dddbn', 2.4], ['dddb', 3], ['ddbbn', 3.4], ['ddbbr', 3.6], ['ddbb', 4], ['ddbn', 5.2], ['ddb', 6], ['dbr', 10], ['db', 11]], TERCERAS = [['ddbx', 0], ['ddbbx', .4], ['dbrx', .6], ['dbx', 2.4], ['rbx', 3], ['ddb', 3], ['db', 6], ['x', 9]];
+function mejorPrograma(P, R, E, A, k, ya, pie, tope = 60) {                    // prueba los programas que caben por área y se queda con el mejor
+  const a = (R.x1 - R.x0) * (R.y1 - R.y0) / 1e4 - E.w * E.h / 1e4 - 2.5; let g = null;
+  for (const [s, c] of P) { if (c >= (g ? g.n : tope)) continue; const q = lista([...s].map(l => LETRA[l])).area; if (q * .74 > a || q * 1.9 < a) continue; const r = porBandas(R, E, A, k, programa(s), (g ? g.n : tope) - c, ya, pie); if (r) g = { n: r.n + c, c: r.c, s }; } return g;
+}
+function casaPisos(S, suyo = []) {                             // suyo: cuartos que ya eligió la persona en cada planta, en letras
+  const z = zona(S.k ? enPlanta(S, 0) : S), lib = aires(S), gira = lib.i && !lib.d, m = medidaEsc(), recta = ES.t === 'R', pie = recta || ES.t === 'L', [ew, eh] = pie ? [m.A + MURO, m.L + MURO + (recta ? KP : 0)] : [m.L + MURO, m.A + MURO], { W, H } = z, v = { f: volado(S, 'f'), p: volado(S, 'p'), i: volado(S, gira ? 'd' : 'i'), d: volado(S, gira ? 'i' : 'd') }, A = { n: +lib.p, s: 1, e: +(gira ? lib.i : lib.d), o: +(gira ? lib.d : lib.i) }, ya = new Map(), progs = suyo.map(q => [[q, 0]]); let C = [];
+  const hbs = [...(recta ? [290, 0, 340] : [330, 290, 385]), ...(suyo.length ? [480] : [])], hfs = [355, 305, 420, ...(suyo.length ? [520] : [])], anchos = [...new Set([600, 690, 785, 900].map(q => Math.min(W, q)))];
+  const prueba = (w, hb, hf) => {
+    const h = hb + eh + hf; if (h > H || ew + KP > w) return 99; const E = { t: 'escalera', x: 0, y: hb, w: ew, h: eh }, m0 = (W - w) / 450, g = mejorPrograma(progs[0] || BAJAS, { x0: 0, y0: 0, x1: w, y1: h }, E, A, 0, ya, pie, (C.length < 7 ? 60 : C[6].n) - m0); if (!g) return 60;
+    C.push({ n: g.n + m0, P: [g], E, w, h }); C.sort((a, b) => a.n - b.n).splice(7); return g.n + m0;
+  };
+  const orden = anchos.map(w => [prueba(w, hbs[0], hfs[0]), w]).sort((a, b) => a[0] - b[0]), buenos = orden[0][0] < 60 ? orden.slice(0, 2) : orden;   // primero el fondo medio; los demás, solo con los dos mejores anchos
+  for (const [, w] of buenos) for (const hb of hbs) for (const hf of hfs) if (hb !== hbs[0] || hf !== hfs[0]) prueba(w, hb, hf);
+  if (!C.length) for (const w of anchos) for (const hf of new Set([355, 305, 420, cinco(topa(H - eh, 285, 480))])) prueba(w, 0, hf);   // lote corto: la escalera se arrima al fondo
+  let g = null;
+  for (const c of C) {
+    const R = { x0: -v.i, y0: -v.p, x1: c.w + v.d, y1: c.h + v.f }; for (let k = 1; k < S.np; k++) { const p = mejorPrograma(progs[k] || (k === 1 ? ALTAS : TERCERAS), R, c.E, A, 1, ya, pie && k < S.np - 1, g ? Math.min(60, g._n - c.n) : 60); if (!p) { c.n = 99; break; } c.P.push(p); c.n += p.n; } if (c.n > 60) continue;
+    const nucleo = recta ? [{ ...c.E, y: c.E.y + KP, h: c.E.h - KP }, { t: 'pasillo', x: c.E.x, y: c.E.y, w: c.E.w, h: KP }] : [c.E]; let id = 1; const D = { ...S, k: 0, pl: c.P.map(p => [...p.c, ...nucleo].map(r => ({ t: r.t, x: gira ? W - r.x - r.w : r.x, y: r.y + H - c.h, w: r.w, h: r.h, id: id++ }))) }; D.c = D.pl[0]; D.n = id;
+    for (let k = 0; k < S.np; k++) { const q = enPlanta(D, k), N = Object.fromEntries(q.c.map(r => [r.id, r.t])), V = vanos(q); c.n += suma(revisa(q, V), a => ({ acceso: 10, luz: 3, min: 3, aire: 6 })[a.k] || 0) + suma(V.filter(u => u.k === 'p' && u.n[0] != null && u.n[1] != null), u => Math.max(0, 5 - (PASA[N[u.de]]?.[N[u.n[0] === u.de ? u.n[1] : u.n[0]]] || 0)) * .6); }
+    const G = columnas(D); if (G) c.n += G.sueltas * 1.5 + (G.luz > TOPE ? 2 : 0) + 10 * G.tapa; if (!g || c.n < g._n) g = { ...D, _n: c.n, _s: c.P.map(p => p.s).join('/') };
+  }
+  return g && plantas(g).every((_, k) => !trabada(enPlanta(g, k))) ? enPlanta(g, Math.min(S.k, S.np - 1)) : { ...S, k: 0, c: [], pl: [[]], n: 1 };
+}
+const letras = C => C.filter(r => r.t !== 'pasillo' && r.t !== 'escalera').map(r => TIPOS[r.t].c).sort().join('');
+/* Reparte una planta alrededor de la escalera que ya está puesta. Si se entra o se sale por una punta, ahí va un pedazo de pasillo. */
+function alrededor(S, E, R, k, prog, tope, ya, Q) {
+  const lib = aires(S), A = { n: +lib.p, s: 1, e: +lib.d, o: +lib.i }, l = ladosEsc(orienta({ ...enPlanta(S, k), c: [E] }, E)), pide = new Set([...(k < S.np - 1 ? [l.entra] : []), ...(k ? [l.sale] : [])]); let g = null;
+  for (const pie of !k && pide.has(2) ? [true, false] : [false]) {
+    let y0 = E.y, y1 = E.y + E.h; const extra = [];
+    for (const s of [0, 2]) if (pide.has(s) && !(s && pie)) { const hay = s ? R.y1 - y1 : y0 - R.y0; if (hay < KP) continue; const h = hay - KP < 135 ? hay : KP; if (s) { extra.push({ t: 'pasillo', x: E.x, y: y1, w: E.w, h }); y1 += h; } else { y0 -= h; extra.push({ t: 'pasillo', x: E.x, y: y0, w: E.w, h }); } }
+    const r = porBandas(R, { ...E, y: y0, h: y1 - y0 }, A, k ? 1 : 0, prog, g ? g.n : tope, ya, pie, pide.has(1) ? 1 : pide.has(3) ? -1 : 0, Q); if (r) g = { n: r.n, c: funde([...r.c, E, ...extra]) };
+  }
+  return g;
+}
+/* Reparte otra vez una planta con los mismos cuartos, sin mover la escalera. mas: cuartos extra que se quieren hacer entrar. cerca: que cada uno quede lo más cerca posible de donde está. */
+function reacomoda(S, mas, cerca) {
+  const n = cuenta(S.c); delete n.pasillo; for (const t of [].concat(mas || [])) n[t] = (n[t] || 0) + 1; const z = zona(S), E = S.np > 1 && S.c.find(r => r.t === 'escalera'), Q = cerca ? S.c.filter(r => r.t !== 'pasillo').map(r => ({ t: r.t, x: r.x + r.w / 2, y: r.y + r.h / 2 })) : null; let g = null;
+  if (!E) g = reparte(z, aires(S), n, Q);
+  else {
+    const F = marco(S.c), ya = new Map(), Rs = S.k ? [{ x0: z.X0, y0: z.Y0, x1: z.X1, y1: z.Y1 }] : [];
+    if (!S.k) for (const x1 of new Set([F.x + F.w, z.W])) for (const x0 of new Set([F.x, 0])) for (const d of [0, 60, 150, 260]) { const y0 = Math.max(0, F.y - d); if (E.x >= x0 && E.x + E.w <= x1) Rs.push({ x0, y0, x1, y1: Math.max(F.y + F.h, E.y + E.h) }); }
+    for (const R of Rs) { const c = Math.max(0, (R.x1 - R.x0) * (R.y1 - R.y0) - F.w * F.h) / 8e4, r = alrededor(S, E, R, S.k, n, (g ? g.n : 90) - c, ya, Q); if (r) g = { n: r.n + c, c: r.c }; }   // c: que no crezca sin necesidad
+  }
+  if (!g) return null; const hay = cuenta(g.c); if (Object.keys(n).some(t => t !== 'escalera' && n[t] !== (hay[t] || 0))) return null; return { ...S, ...conserva(g.c, S.c, S.n) };   // no se pierde ningún cuarto por el camino
+}
+function conserva(C, antes, k) {                               // cada cuarto conserva su identidad y sus gustos
+  const ids = {}; for (const c of antes) (ids[c.t] ||= []).push(c); return { c: C.map(c => { const v = (ids[c.t] || []).shift(); return { t: c.t, x: c.x, y: c.y, w: c.w, h: c.h, id: v ? v.id : k++, ...(v && v.ab === 0 ? { ab: 0 } : {}) }; }), n: k };
+}
+/* Una planta alta nueva sobre lo que ya hay. */
+function plantaAlta(S, k) {
+  const D = enPlanta({ ...S, pl: plantas(S).map((c, i) => i === k ? [] : c), c: S.k === k ? [] : S.c }, k), z = zona(D), E = plantas(D).flat().find(r => r.t === 'escalera'); if (!E) return null;
+  const R = { x0: z.X0, y0: z.Y0, x1: z.X1, y1: z.Y1 }, a = (R.x1 - R.x0) * (R.y1 - R.y0) / 1e4 - E.w * E.h / 1e4 - 2.5, ya = new Map(); let g = null;
+  for (const [s, c] of k === 1 ? ALTAS : TERCERAS) { if (g && c >= g.n) continue; const q = lista([...s].map(l => LETRA[l])).area; if (q * .7 > a || q * 2 < a) continue; const r = alrededor(D, E, R, k, programa(s), (g ? g.n : 60) - c, ya); if (r) g = { n: r.n + c, c: r.c }; }
+  let N = { ...D, ...conserva(g ? g.c : [E], [], S.n) }; if (!g) { const q = agrega(N, 'pasillo'); if (q) N = q.S; } return N;
+}
+/* Agrega o quita plantas. Conserva lo que la persona ya diseñó; que: '' igual, 're' reacomodada, 'nueva' desde cero. */
+function conPlantas(S, np, tocado) {
+  if (np === S.np) return { S, que: '' }; const co = S.co[0] === minCol(S.np) && S.co[1] === S.co[0] || S.co[0] < minCol(np) ? [minCol(np), minCol(np)].map(v => Math.max(v, 25)) : S.co, base = { ...enPlanta(S, 0), co, e: undefined }; let N;
+  if (!tocado || !S.c.length) { const q = casa({ ...base, np, pl: [[]] }); return q.c.length || !S.c.length ? { S: q, que: '' } : { S, que: 'no' }; }
+  if (np < S.np) { N = enPlanta({ ...base, np, pl: base.pl.slice(0, np) }, Math.min(S.k, np - 1)); if (np === 1) N = { ...N, c: N.c.filter(r => r.t !== 'escalera') }; return { S: N, que: '' }; }
+  let que = ''; N = { ...base, np, pl: [...base.pl.slice(0, S.np), ...Array(np - S.np).fill([])] };
+  if (S.np === 1) {
+    const m = meteEscalera(N); if (m) N = m; else { que = 're'; const q = casaPisos(N, [letras(N.c)]); if (!q.c.length) { const u = casa({ ...base, np, pl: [[]] }); return u.c.length ? { S: u, que: 'nueva' } : { S, que: 'no' }; } return { S: q, que }; }
+  }
+  for (let k = S.np; k < np; k++) { const q = plantaAlta(N, k); if (q) N = enPlanta(q, 0); } return { S: enPlanta(N, S.np), que };
+}
+/* Primera escalera en una planta baja ya diseñada: donde menos estorbe. Devuelve null si obliga a perder o aislar cuartos. */
+function meteEscalera(S) {
+  const z = zona(S), m = medidaEsc(), F = marco(S.c), malos = D => revisa(D).filter(a => /acceso|min|luz/.test(a.k)).length, eran = malos(S), L = [];
+  for (const [w, h] of [[m.L + MURO, m.A + MURO], [m.A + MURO, m.L + MURO]]) for (const x of new Set([F.x, F.x + F.w - w, ...S.c.flatMap(q => [q.x, q.x + q.w, q.x - w, q.x + q.w - w])])) for (const y of new Set([F.y, F.y + F.h - h, F.y - h, ...S.c.flatMap(q => [q.y, q.y + q.h, q.y - h, q.y + q.h - h])])) {
+    if (x < 0 || y < 0 || x + w > z.W || y + h > z.H) continue; const E = { t: 'escalera', x, y, w, h }; let n = 0; for (const c of S.c) if (choca(c, E)) n += 2 + 9 * (Math.min(c.x + c.w, x + w) - Math.max(c.x, x)) * (Math.min(c.y + c.h, y + h) - Math.max(c.y, y)) / (c.w * c.h);
+    const N = marco([F, E]); n += (N.w * N.h - F.w * F.h) / 6e4 - Math.max(0, ...S.c.map(c => choca(c, E) ? 0 : (CIRCULA[c.t] || 0) * Math.min(1, contacto(E, c) / 100))) * .8; L.push({ n, E });
+  }
+  let g = null; for (const { n, E } of L.sort((a, b) => a.n - b.n).slice(0, 14)) { const q = abreSitio({ ...S, n: S.n + 1 }, { ...E, id: S.n }); if (q.perdidos.length) continue; const t = malos(q.S) - eran; if (t <= 0 && (!g || n < g.n)) g = { n, S: q.S }; } return g && g.S;
+}
+/* Cambia el terreno, los retiros o los volados. La casa que la persona ajustó se conserva mientras entre. */
+function mudanza(S, D, tocado) {
+  if (!tocado || !S.c.length) return { S: casa({ ...D, e: undefined }), que: '' };
+  const z = zona(enPlanta(S, 0)), zD = zona(enPlanta({ ...D, pl: S.pl, c: S.c, k: S.k }, 0)), lib = q => ['i', 'd'].map(k => +(q.l[k].t !== 'a')).join(''), vol = lib(S) !== lib(D) && lib(D) === [...lib(S)].reverse().join(''), dx = zD.W - z.W, dy = zD.H - z.H;
+  let P = plantas(S).map(C => C.map(r => ({ ...r, y: r.y + dy, ...(vol ? { x: zD.W - r.x - r.w, m: 0, o: undefined, f: undefined } : S.l.d.t === 'a' && S.l.i.t !== 'a' ? { x: r.x + dx } : {}) }))); const F = marco(P[0].length ? P[0] : P.flat());
+  if (F.w <= zD.W && F.h <= zD.H) {
+    const mx = topa(0, -F.x, zD.W - F.x - F.w), my = topa(0, -F.y, zD.H - F.y - F.h); P = P.map(C => C.map(r => ({ ...r, x: r.x + mx, y: r.y + my }))); let N = { ...D, pl: P, k: S.k, c: P[S.k], n: S.n, ...(vol ? { es: { ...D.es, g: undefined }, e: undefined } : {}) };
+    if (S.np > 1) { const va = (k, q) => volado(q, k); for (const [k, e, l] of [['i', 0, 0], ['d', 0, 1], ['p', 1, 0], ['f', 1, 1]]) { const d = va(k, N) - va(vol && !e ? (k === 'i' ? 'd' : 'i') : k, S); if (!d) continue; const [p, s] = EJE[e]; P = P.map((C, i) => { if (!i) return C; const G = marco(P[0]), c = l ? G[p] + G[s] + va(k, N) - d : G[p] - va(k, N) + d; return C.map(r => r.t !== 'escalera' && (l ? r[p] + r[s] : r[p]) === c && r[s] + d >= chico(r.t) ? (l ? { ...r, [s]: r[s] + d } : { ...r, [p]: r[p] - d, [s]: r[s] + d }) : r); }); } N = { ...N, pl: P, c: P[S.k] }; }
+    if (S.e && !N.e && !vol) N.e = S.e; if (N.e && !vol) N.e = corre(N.e, mx + (S.l.d.t === 'a' && S.l.i.t !== 'a' ? dx : 0), my + dy); return { S: N, que: '' };
+  }
+  const L = plantas(S).map(letras), q = S.np > 1 ? casaPisos({ ...D, e: undefined, k: 0, c: [], pl: [[]] }, L) : reacomoda({ ...D, e: undefined, c: S.c, n: S.n, k: 0 }); if (q && q.c.length) return { S: S.np > 1 ? enPlanta(q, S.k) : q, que: 're' };
+  return { S: casa({ ...D, e: undefined, k: 0, c: [], pl: [[]] }), que: 'nueva' };
+}
+const corre = (e, dx, dy) => ({ ...e, X: e.X.map(v => ({ ...v, c: v.c + dx, w: v.w + dx })), Y: e.Y.map(v => ({ ...v, c: v.c + dy, w: v.w + dy })) });
+/* Cambia el espesor de las paredes: lo que tocaba el límite sigue tocándolo y la escalera recupera su medida libre. */
+function engrosa(S, pa) {
+  const z = zona(enPlanta(S, 0)), N = { ...S, pa }, y = zona(enPlanta(N, 0)), F = marco(plantas(S)[0]); if (!F) return N; const sale = [F.x + F.w, F.y + F.h], d = [z.W, z.H].map((v, e) => (sale[e] >= v - .1 ? [y.W, y.H][e] : Math.min(sale[e], [y.W, y.H][e])) - sale[e]);
+  const P = plantas(S).map(C => C.map(r => { const q = { ...r }; for (const e of [0, 1]) if (d[e]) { const [p, s] = EJE[e]; if (q[p] >= sale[e] - .1) { q[p] += d[e]; q[s] -= d[e]; } if (q[p] + q[s] >= sale[e] - .1) q[s] += d[e]; else if (q[p] + q[s] > sale[e] + d[e]) q[s] = sale[e] + d[e] - q[p]; } return q; })); let D = { ...N, pl: P, c: P[S.k] };
+  if (S.np > 1) {                                              // la escalera conserva su medida libre: se empuja una pared, no se cambia de sitio
+    const E = D.c.find(r => r.t === 'escalera'), I0 = E && interiores(S.c).get(E.id); usa(D); if (E) for (const [k, e] of [['w', 0], ['h', 1]]) { const I = interiores(D.c).get(E.id); if (I[k] < I0[k] - .1) D = mide(D, E.id, e, I0[k]); } D = enlaza(D).S;
+  }
+  return D;
+}
+/* Hace sitio a un rectángulo: recorta los cuartos que toca y busca otro lugar a los que quedarían muy chicos. */
+function abreSitio(S, E) {
+  const van = [], C = []; for (const r of S.c) {
+    if (r.t === 'escalera') continue; if (!choca(r, E)) { C.push(r); continue; }
+    const L = [{ ...r, w: E.x - r.x }, { ...r, x: E.x + E.w, w: r.x + r.w - E.x - E.w }, { ...r, h: E.y - r.y }, { ...r, y: E.y + E.h, h: r.y + r.h - E.y - E.h }].filter(q => q.w >= chico(r.t) && q.h >= chico(r.t)).sort((a, b) => b.w * b.h - a.w * a.h)[0];
+    if (L && L.w * L.h > r.w * r.h * .42) C.push({ ...L, m: 0, o: undefined, f: undefined }); else van.push(r);
+  }
+  let N = { ...S, c: [...C, E] }; const perdidos = []; for (const r of van) { const q = agrega(N, r.t, [r.w, r.h]); if (q) N = q.S; else perdidos.push(r); } return { S: N, perdidos };
+}
+/* La escalera es una sola: lo que cambie en la planta activa se copia a las demás. */
+function enlaza(S) {
+  if (S.np < 2) return { S, perdidos: [] }; const E = S.c.find(r => r.t === 'escalera') || plantas(S).flat().find(r => r.t === 'escalera'); if (!E) return { S, perdidos: [] }; let N = S; const perdidos = [];
+  for (let k = 0; k < S.np; k++) { const D = enPlanta(N, k), e = D.c.find(r => r.t === 'escalera'); if (e && e.x === E.x && e.y === E.y && e.w === E.w && e.h === E.h) continue; const q = abreSitio(D, { id: e ? e.id : N.n, t: 'escalera', x: E.x, y: E.y, w: E.w, h: E.h }); perdidos.push(...q.perdidos.map(r => ({ ...r, k }))); N = enPlanta({ ...q.S, n: Math.max(q.S.n, N.n + 1) }, S.k); }
+  return { S: N, perdidos };
+}
+/* Vuelve a dar a la escalera el tamaño que pide su tipo, su ancho y la altura de los pisos, moviendo lo menos posible. */
+function sitiosEscalera(S) {                                   // dónde cabe con su medida nueva, de lo que menos estorba a lo que más
+  zona(S); const r = S.c.find(q => q.t === 'escalera'), m = medidaEsc(), z = zona(S), P = plantas(S), L = new Map();
+  for (const [w, h] of [[m.L + MURO, m.A + MURO], [m.A + MURO, m.L + MURO]]) for (const x of [r.x, r.x + r.w - w, 0, z.W - w]) for (const y of [r.y, r.y + r.h - h, 0, z.H - h]) {
+    if (x < 0 || y < 0 || x + w > z.W || y + h > z.H) continue; const E = { ...r, x, y, w, h, m: 0, o: undefined }, q = orienta(S, E), l = ladosEsc(q); let n = Math.hypot(x + w / 2 - r.x - r.w / 2, y + h / 2 - r.y - r.h / 2) / 60;
+    P.forEach((C, k) => { for (const c of C) if (c.t !== 'escalera' && choca(c, E)) { const a = Math.min(c.x + c.w, x + w) - Math.max(c.x, x), b = Math.min(c.y + c.h, y + h) - Math.max(c.y, y); n += 1 + 9 * a * b / (c.w * c.h) + (CIRCULA[c.t] ? 2 : 0); } const b = s => C.reduce((v, c) => Math.max(v, (CIRCULA[c.t] || 0) >= 1 && !choca(c, E) ? juntoA(E, s, c) : 0), 0); if (k < P.length - 1 || P.length === 1) n += b(l.entra) < 90 ? 7 : 0; if (k) n += b(l.sale) < 90 ? 7 : 0; });
+    const c = [x, y, w, h].join(); if (!L.has(c) || n < L.get(c).n) L.set(c, { n, E });
+  }
+  return [...L.values()].sort((a, b) => a.n - b.n);
+}
+function llevaEscalera(S, E) { const q = abreSitio(S, E), e = enlaza(q.S); return { S: e.S, perdidos: [...q.perdidos.map(r => ({ ...r, k: S.k })), ...e.perdidos] }; }
+function ajustaEscalera(S) { if (!S.c.some(q => q.t === 'escalera')) return { S, perdidos: [] }; const L = sitiosEscalera(S); return L.length ? llevaEscalera(S, L[0].E) : null; }
+/* ---------- Hall y pasillos ---------- */
+const PIDE = /^(dormitorio|bano|medio|estudio|sala|salacomedor|comedor|cocina|estar|lavanderia|bodega|vestidor|pasillo)$/;
+const aparte = (S, V, r) => !S.k && /^(garaje|local|patio|lavanderia|bodega)$/.test(r.t) && V.some(v => v.k !== 'v' && v.n.includes(r.id));   // en la planta baja se entra a estos desde afuera
+const sinPaso = (S, V = vanos(S)) => S.c.filter(r => PIDE.test(r.t) && !V.llega.has(r.id) && !aparte(S, V, r));   // cuartos a los que no se llega sin cruzar otro que no corresponde
+function recorta(q, H) {                                       // lo que queda de un cuarto al quitarle una franja; null si queda muy chico
+  return [{ ...q, w: H.x - q.x }, { ...q, x: H.x + H.w, w: q.x + q.w - H.x - H.w }, { ...q, h: H.y - q.y }, { ...q, y: H.y + H.h, h: q.y + q.h - H.y - H.h }].filter(v => v.w >= chico(q.t) && v.h >= chico(q.t) && Math.min(v.w, v.h) - MURO >= Math.min(TIPOS[q.t].min, Math.min(q.w, q.h) - MURO) - 1).sort((a, b) => b.w * b.h - a.w * a.h)[0] || null;
+}
+function funde(C) {                                            // dos pedazos de pasillo que comparten un lado entero son uno solo
+  for (let s = true; s;) { s = false; const H = C.filter(r => r.t === 'pasillo'); for (const a of H) for (const b of H) if (!s && a !== b) for (const [p, w, o, t] of EJE) if (a[p] + a[w] === b[p] && a[o] === b[o] && a[t] === b[t]) { C = C.filter(r => r !== b).map(r => r === a ? { ...a, [w]: a[w] + b[w] } : r); s = true; break; } }
+  return C;
+}
+/* Abre un pasillo del ancho mínimo desde donde ya se circula hasta los cuartos aislados, quitándoles lo menos posible a los demás. Devuelve el diseño nuevo o null. */
+function abrePasillo(S0) {
+  let S = S0; const z = zona(S);
+  for (let vuelta = 0; vuelta < 3; vuelta++) {
+    const V = vanos(S), F = sinPaso(S, V).filter(r => r.t !== 'pasillo'); if (!F.length) return S === S0 ? null : S;
+    const C = S.c, libre = C.filter(r => LIBRE.test(r.t)), base = libre.filter(r => V.llega.has(r.id) && (r.t !== 'escalera' || S.k)), pega = (H, L) => L.some(r => (r.t !== 'escalera' || bocas(S, V, r).some(b => juntoA(r, b, H) >= 85)) && contacto(H, r) >= 88), U = [];
+    const lineas = p => { const [, s] = EJE[p === 'x' ? 0 : 1], L = new Set([p === 'x' ? z.X0 : z.Y0, p === 'x' ? z.X1 : z.Y1]); for (const r of C) L.add(r[p]).add(r[p] + r[s]); return [...L].sort((a, b) => a - b); }, LX = lineas('x'), LY = lineas('y');
+    const prueba = H => {                                      // qué cuartos corta y cuánto cuesta
+      if (H.x < z.X0 || H.y < z.Y0 || H.x + H.w > z.X1 || H.y + H.h > z.Y1 || libre.some(r => choca(r, H))) return null; let n = H.w * H.h / 1e4; const N = []; let dentro_ = 0;
+      for (const r of C) { if (!choca(r, H)) { N.push(r); continue; } const v = recorta(r, H); if (!v) return null; const pierde = (r.w * r.h - v.w * v.h) / 1e4; dentro_ += pierde; n += .8 + pierde * (r.t === 'bano' || r.t === 'medio' ? 1.6 : 1); N.push({ ...v, m: 0, o: undefined, f: undefined }); }
+      return { H, C: N, n: n + Math.max(0, dentro_ - H.w * H.h / 1e4) * 1.5 };
+    };
+    for (const [A, B, h] of [[LY, LX, true], [LX, LY, false]]) for (const a of A) for (const y of [a, a - KP]) for (let i = 0; i < B.length; i++) for (let j = i + 1; j < B.length; j++) { const l = B[j] - B[i]; if (l < 88 || l > 1400) continue; const p = prueba(h ? { x: B[i], y, w: l, h: KP } : { x: y, y: B[i], w: KP, h: l }); if (p) U.push(p); }
+    const toca = U.filter(p => pega(p.H, base)), da = p => p.C.filter(r => F.some(f => f.id === r.id) && contacto(p.H, r) >= 88).length, L = toca.map(p => ({ ...p, d: da(p) })).filter(p => p.d).map(p => ({ n: p.n - p.d * 1.5, C: p.C, H: [p.H] }));
+    if (!L.length) {                                           // en L: un tramo sale del hall y otro llega al cuarto
+      const X = toca.sort((a, b) => a.n - b.n).slice(0, 60), Y = U.filter(p => da(p)).sort((a, b) => a.n - b.n).slice(0, 60);
+      for (const p of X) for (const q of Y) { if (choca(p.H, q.H) || contacto(p.H, q.H) < 88) continue; let mal = false; const N = p.C.map(r => { if (!choca(r, q.H)) return r; const v = recorta(r, q.H); if (!v) mal = true; return v && { ...v, m: 0, o: undefined, f: undefined }; }); if (!mal) L.push({ n: p.n + q.n, C: N, H: [p.H, q.H] }); }
+    }
+    let g = null; for (const p of L.sort((a, b) => a.n - b.n).slice(0, 26)) { if (g && p.n >= g.n) break;
+      let k = S.n; const D = { ...S, c: funde([...p.C, ...p.H.map(H => ({ id: k++, t: 'pasillo', ...H }))]), n: k }, W = vanos(D), quedan = sinPaso(D, W).length; if (quedan >= F.length) continue; const n = p.n + quedan * 14 + suma(revisa(D, W), a => ({ min: 5, luz: 4 })[a.k] || 0); if (!g || n < g.n) g = { n, D };
+    }
+    if (!g) return S === S0 ? null : S; S = g.D;
+  }
+  return S;
+}
+/* Lados por donde se entra o se sale de la escalera en esta planta. */
+const bocas = (S, V, r) => { const E = V.esc.get(r.id); return E ? [...(S.k < S.np - 1 || S.np === 1 ? [E.entra] : []), ...(S.k ? [E.sale] : [])] : []; };
+/* Que a cada cuarto se entre desde el hall. Primero abre un pasillo; si no alcanza, reparte la planta otra vez dejando cada cuarto cerca de donde estaba (menos si solo: true).
+   que: '' ya estaba bien, 'pasillo', 're' o 'no'. */
+const trabada = S => S.np > 1 && [...vanos(S).esc.values()].some(E => E.faltan);   // la escalera quedó sin por dónde entrar o llegar
+function daPaso(S, solo) {
+  const n0 = sinPaso(S).length, sal = trabada(S); if (!n0 && !sal) return { S, que: '' }; const a = n0 ? abrePasillo(S) : null; if (a && !sinPaso(a).length && !trabada(a)) return { S: a, que: 'pasillo' };
+  const r = solo ? null : reacomoda(S, null, true); if (r && males(r, r.k) <= males(S, S.k)) { const q = sinPaso(r).length ? abrePasillo(r) || r : r; if (!sinPaso(q).length && !trabada(q)) return { S: q, que: 're' }; } return { S: a || S, que: a ? 'pasillo' : 'no' };
+}
+/* Lo mismo para toda la casa, después de un cambio. Solo atiende lo que ese cambio dejó sin entrada; lo que ya estaba así se respeta.
+   Devuelve { S, que, eran: a quiénes les faltaba, quedan: los que siguen sin entrada }, cada uno { id, k }. */
+function daPasos(antes, S, solo) {
+  let que = ''; const quedan = [], eran = [], k0 = S.k, S0 = S; S = encoge(S); if (S !== S0) que = 'pasillo';
+  for (let k = 0; k < S.np; k++) {
+    const D = enPlanta(S, k), T = antes && k < antes.np ? enPlanta(antes, k) : null, ya = new Set(T ? sinPaso(T).map(r => r.id) : []), nuevo_ = sinPaso(D).filter(r => !ya.has(r.id)), sal = trabada(D) && !(T && trabada(T)); if (!nuevo_.length && !sal) continue; for (const r of nuevo_) if (r.t !== 'pasillo') eran.push({ id: r.id, k });
+    const r = daPaso(D, solo && k === k0); S = r.S; if (r.que === 're' || r.que === 'pasillo') que = que === 're' ? 're' : r.que; for (const q of sinPaso(S)) if (!ya.has(q.id)) quedan.push({ id: q.id, k });
+  }
+  return { S: enPlanta(S, k0), que, quedan, eran };
+}
+/* La escalera ocupa lo que necesita: si quedó mucho más grande (al intercambiarla, o en un diseño de antes), vuelve a su medida y lo que sobra pasa a ser pasillo en cada planta. */
+function encoge(S) {
+  if (S.np < 2 || !plantas(S).every(C => C.some(r => r.t === 'escalera'))) return S; let N = S; const total = D => { let n = 0; for (let k = 0; k < D.np; k++) n += males(D, k) * 3 + sinPaso(enPlanta(D, k)).length * 2; return n; };
+  for (const [p, s, o, t] of EJE) {
+    zona(N); const E = plantas(N)[0].find(r => r.t === 'escalera'), m = pide(enPlanta(N, 0), E, s), sobra = E[s] - m; if (sobra < KP) continue; let g = null;
+    for (const l of [0, 1]) for (const lleno of [1, 0]) {        // lleno: con pasillo en lo que sobra; si no, queda libre
+      let id = N.n; const pl = plantas(N).map(C => { const R = C.map(r => r.t === 'escalera' ? { ...r, [p]: l ? E[p] + sobra : E[p], [s]: m } : r); return lleno ? funde([...R, { id: id++, t: 'pasillo', [p]: l ? E[p] : E[p] + m, [s]: sobra, [o]: E[o], [t]: E[t] }]) : R; }), D = { ...N, es: { ...N.es, g: undefined }, pl, c: pl[N.k], n: id }, n = total(D) + (lleno ? 0 : 1); if (!g || n < g.n) g = { n, D };
+    }
+    N = g.D;
+  }
+  if (N === S) return S; const D = enPlanta(N, 0); usa(D); return { ...N, es: { ...N.es, g: orienta(D, D.c.find(r => r.t === 'escalera')) } };
+}
+/* Después de mover o cambiar la escalera: las plantas que quedaron peor que antes se reparten otra vez. mano: planta que la persona está ordenando y no se toca. */
+const males = (S, k) => revisa(enPlanta(S, k)).filter(a => /acceso|aire|min|luz/.test(a.k)).length, vacio = C => { const F = marco(C); return F ? (F.w * F.h - suma(C, r => r.w * r.h)) / 1e4 : 0; };   // vacio: m² sin uso dentro del contorno
+function cuadra(antes, N, perdidos, mano) {
+  let que = ''; const quedan = [];
+  for (let k = 0; k < N.np; k++) {
+    const van = perdidos.filter(r => r.k === k), era = k < antes.np ? males(antes, k) : 0, es = males(N, k), v0 = vacio(plantas(antes)[k] || []), v1 = vacio(plantas(N)[k]), hoyo = v1 > v0 + .7; if (k === mano || (!van.length && es <= era && !hoyo)) { quedan.push(...van); continue; }   // hoyo: quedó un pedazo de casa sin uso
+    const r = reacomoda(enPlanta(N, k), van.map(v => v.t)); if (r && males(r, k) <= Math.max(era, van.length || hoyo ? es : es - 1) && (!hoyo || van.length || vacio(r.c) < v1 - .5)) { N = r; que = 're'; } else quedan.push(...van);
+  }
+  return { S: enPlanta(N, antes.k), perdidos: quedan, que };
+}
+/* Otro tipo, ancho, huella o altura de piso. x: { es, al }. Prueba los mejores sitios y se queda con el que menos desarma la casa. null si no entra. */
+function cambiaEscalera(S, x, tocado) {
+  const D = { ...S, es: { ...S.es, ...x.es }, al: x.al || S.al }; if (!plantas(S).flat().some(r => r.t === 'escalera')) return { S: D, perdidos: [], que: '' };
+  if (!tocado) { const q = casa({ ...enPlanta(D, 0), e: undefined }); return q.c.length ? { S: enPlanta(q, S.k), perdidos: [], que: '' } : null; }
+  let g = null; for (const { n, E } of sitiosEscalera(D).slice(0, 6)) {
+    const l = llevaEscalera(D, E), q = cuadra(S, l.S, l.perdidos, -1); let t = n * .25 + q.perdidos.length * 25 + (q.que ? 1.5 : 0) + Math.max(0, suma(plantas(q.S).flat(), r => r.w * r.h) - suma(plantas(S).flat(), r => r.w * r.h)) / 6e4; plantas(q.S).forEach((C, k) => t += males(q.S, k) * 10 + vacio(C) * 3); if (!g || t < g.t) g = { t, q };
+  }
+  return g && g.q;
+}
+/* La escalera sigue mirando a donde miraba, salvo que así quede sin entrada o sin llegada. */
+function quieta(antes, S) {
+  const de = T => T.c.find(r => r.t === 'escalera'), a = de(antes), b = de(S); if (S.np < 2 || !a || !b || antes.es.t !== S.es.t) return S;
+  const con = g => ({ ...S, es: { ...S.es, g } }), malas = D => { let n = 0; for (let k = 0; k < D.np; k++) { const T = enPlanta(D, k); for (const E of vanos(T).esc.values()) n += E.faltan * 3 + (E.cabe < E.N || !E.ancho ? 4 : 0); } return n; };
+  usa(antes); const g0 = antes.es.g ?? orienta(antes, a), D0 = con(S.es.g ?? g0), m0 = malas(D0); if (!m0) return D0; const A = con(undefined); if (malas(A) >= m0) return D0; usa(A); return con(orienta(A, b));
+}
+/* Quitar, mover o girar algo en una planta y dejar la escalera igual en todas. */
+function enlazaBien(antes, S) { const q = enlaza(S); return q.S === S && !q.perdidos.length ? { S, perdidos: [], que: '' } : cuadra(antes, q.S, q.perdidos, S.k); }
+
+/* ---------- Paredes ---------- */
+/* Tramos de pared: e 0 vertical (x=c) o 1 horizontal (y=c); n[0] cuarto del lado menor, n[1] del lado mayor. */
+function tramos(C) {
+  const L = new Map(), T = [], pon = (e, c, a, b, id, k) => { const q = e + ':' + c; if (!L.has(q)) L.set(q, []); L.get(q).push([a, b, id, k]); };
+  for (const r of C) { pon(0, r.x, r.y, r.y + r.h, r.id, 1); pon(0, r.x + r.w, r.y, r.y + r.h, r.id, 0); pon(1, r.y, r.x, r.x + r.w, r.id, 1); pon(1, r.y + r.h, r.x, r.x + r.w, r.id, 0); }
+  for (const [q, B] of L) {
+    const [e, c] = q.split(':').map(Number), P = [...new Set(B.flatMap(b => [b[0], b[1]]))].sort((a, b) => a - b); let u = null;
+    for (let i = 0; i + 1 < P.length; i++) {
+      const m = (P[i] + P[i + 1]) / 2, n = [null, null]; for (const b of B) if (b[0] < m && m < b[1]) n[b[3]] = b[2];
+      if (n[0] == null && n[1] == null) u = null;
+      else if (u && u.b === P[i] && u.n[0] === n[0] && u.n[1] === n[1]) u.b = P[i + 1];
+      else T.push(u = { e, c, a: P[i], b: P[i + 1], n });
+    }
+  }
+  return T;
+}
+
+/* ---------- Puertas, pasos y ventanas ---------- */
+/* Cada vano: k p puerta, c corrediza, a paso abierto, v ventana, g portón; e,c línea de pared; a,b dónde empieza y termina;
+   de: cuarto dueño; hacia: lado al que abre; g: bisagra en a (0) o en b (1). */
+const PASA = {                                                 // por dónde conviene entrar a cada cuarto
+  dormitorio: { pasillo: 9, estar: 8, sala: 6, salacomedor: 6, comedor: 6, vestidor: 2, estudio: 3, cocina: 1.5 }, bano: { pasillo: 9, estar: 7, vestidor: 5, comedor: 5, salacomedor: 5, sala: 4, dormitorio: 3.5, estudio: 2, lavanderia: 1.5, cocina: 1 },
+  medio: { pasillo: 8, estar: 7, sala: 7, salacomedor: 7, comedor: 6, estudio: 2 }, cocina: { comedor: 9, salacomedor: 9, sala: 7, pasillo: 6, lavanderia: 2 }, comedor: { sala: 9, cocina: 8, pasillo: 6 }, sala: { comedor: 9, pasillo: 7, cocina: 6, garaje: 2 }, salacomedor: { cocina: 8, pasillo: 7, garaje: 2 },
+  pasillo: { sala: 8, salacomedor: 8, comedor: 9, pasillo: 9, cocina: 4, escalera: 4 }, lavanderia: { cocina: 9, pasillo: 6, estar: 4, terraza: 4, garaje: 5, comedor: 3, patio: 3 }, estudio: { sala: 8, salacomedor: 8, pasillo: 9, estar: 8, comedor: 6 }, bodega: { cocina: 8, lavanderia: 8, pasillo: 6, garaje: 6, estar: 3, comedor: 2 },
+  garaje: { sala: 6, salacomedor: 6, comedor: 5, pasillo: 6, lavanderia: 6, cocina: 5 }, escalera: { sala: 9, salacomedor: 9, pasillo: 8, comedor: 8, estar: 9 }, estar: { pasillo: 9, escalera: 9, sala: 8, comedor: 7 }, vestidor: { dormitorio: 9, bano: 3, pasillo: 1 }, balcon: { estar: 9, dormitorio: 8, sala: 8, pasillo: 6, comedor: 6, estudio: 6 }, terraza: { estar: 9, pasillo: 8, dormitorio: 6, sala: 7, estudio: 6 }, local: { sala: 3, pasillo: 3 }, patio: { comedor: 8, salacomedor: 8, sala: 7, pasillo: 6, cocina: 5, estudio: 3 }, porche: {}
+};
+/* Circulación. Se pasa libremente por hall, sala y comedor. Nunca se entra a un dormitorio cruzando otro dormitorio, un baño o la cocina; por un dormitorio solo se llega a su baño, su vestidor o su balcón. */
+const LIBRE = /^(pasillo|escalera|estar|sala|salacomedor|comedor|porche)$/;
+const DEJA = { cocina: /^(lavanderia|bodega|comedor|sala|salacomedor|pasillo|patio|terraza|balcon)$/, lavanderia: /^(patio|bodega|terraza|garaje|cocina)$/, garaje: /^(sala|salacomedor|comedor|pasillo|lavanderia|bodega|cocina|escalera|medio)$/, patio: /^(lavanderia|bodega|cocina|comedor|sala|salacomedor|pasillo)$/, dormitorio: /^(bano|vestidor|balcon|terraza)$/, vestidor: /^bano$/, estudio: /^(balcon|terraza|medio)$/, terraza: /^(lavanderia|bodega|patio)$/ };
+const deja = (a, b) => LIBRE.test(a) || !!DEJA[a]?.test(b);
+const ABIERTO = [['sala', 'comedor'], ['salacomedor', 'cocina'], ['salacomedor', 'sala'], ['salacomedor', 'comedor'], ['pasillo', 'salacomedor'], ['estar', 'pasillo'], ['estar', 'sala'], ['estar', 'comedor'], ['comedor', 'cocina'], ['sala', 'cocina'], ['pasillo', 'sala'], ['pasillo', 'comedor'], ['pasillo', 'pasillo'], ['pasillo', 'cocina']];
+const barre = v => { const l = v.b - v.a, u = v.hacia ? v.c : v.c - l; return v.e ? { x: v.a, y: u, w: l, h: l } : { x: u, y: v.a, w: l, h: l }; };   // cuadro que ocupa la hoja al abrir
+const crece = (r, m) => ({ x: r.x - m, y: r.y - m, w: r.w + 2 * m, h: r.h + 2 * m });
+function vanos(S, cols = []) {                                 // cols: columnas { x, y, a, b } que puertas y ventanas deben esquivar
+  const z = S._z || zona(S), alta = S.k > 0, C = S.c, T = tramos(C), R = Object.fromEntries(C.map(r => [r.id, r])), V = [], une = [], entra = new Set(), int = interiores(C, T); let desde = null;   // desde: por dónde se llega a esta planta
+  const tipo = id => id == null ? null : R[id].t, cerr = id => id != null && !TIPOS[R[id].t].abierto;
+  const fuera = t => cerr(t.n[0]) === cerr(t.n[1]) ? -1 : cerr(t.n[0]) ? 1 : 0;                                             // lado que da al aire, o -1 si es pared interior
+  function claro(t, k) {                                       // aire libre delante de la pared: hasta el lindero o hasta otro cuarto
+    const [p, s, o, w] = EJE[t.e], l = t.e ? (k ? S.l.f : S.l.p) : (k ? S.l.d : S.l.i), fin = k ? (t.e ? z.H : z.W) + ME / 2 + l.r : -ME / 2 - l.r; let d = l.t === 'v' ? 9999 : Math.abs(fin - t.c);
+    for (const r of C) if (!TIPOS[r.t].abierto && r[o] < t.b && t.a < r[o] + r[w]) { const g = k ? r[p] - t.c : t.c - r[p] - r[s]; if (g >= 0) d = Math.min(d, g); }
+    return d;
+  }
+  T.forEach(t => { t.f = fuera(t); t.d = t.f < 0 ? 0 : claro(t, t.f); t.g = t.f >= 0 ? ME : cerr(t.n[0]) ? MI : 0; });   // g: espesor; 0 donde no hay pared
+  function libre_(t, mar) {                                    // pedazos del tramo sin puertas, ventanas ni columnas
+    let L = [[t.a + MURO / 2 + mar, t.b - MURO / 2 - mar]]; const quita = (a, b) => { L = L.flatMap(([u, v]) => b <= u || a >= v ? [[u, v]] : [[u, a], [b, v]]); };
+    for (const v of V) if (v.e === t.e && v.c === t.c) quita(v.a - 14, v.b + 14);
+    if (mar) for (const q of cols) { const [u, v, m, n] = t.e ? [q.y, q.x, q.b, q.a] : [q.x, q.y, q.a, q.b]; if (Math.abs(u - t.c) < (m + t.g) / 2) quita(v - n / 2 - 4, v + n / 2 + 4); }
+    return L;
+  }
+  function hueco(t, lar, pref, mar = 8) {                      // sitio libre de largo lar dentro del tramo, lo más cerca de pref
+    let g = null; for (const [u, v] of libre_(t, mar)) if (v - u >= lar - .01) { const a = topa(pref - lar / 2, u, v - lar), d = Math.abs(a + lar / 2 - pref); if (!g || d < g.d) g = { a, d }; }
+    return g && g.a;
+  }
+  const pon = (k, t, a, lar, de, x) => { const v = { k, e: t.e, c: t.c, a, b: a + lar, de, n: t.n, f: t.f, w: t.g, ...x }; V.push(v); if (k !== 'v') { if (t.f >= 0 && !alta) entra.add(t.n[1 - t.f]); if (t.n[0] != null && t.n[1] != null) une.push([t.n[0], t.n[1]]); } return v; };
+  function puerta(t, de, lar, k = 'p') {                       // pegada a la esquina del cuarto dueño, abriendo contra la pared
+    const [, , o, w] = EJE[t.e], r = R[de]; let g = null;
+    const hacia = t.n[1] === de ? 1 : 0;
+    const cabe = Math.floor(Math.max(0, ...libre_(t, 4).map(([u, v]) => v - u))), min = /bano|medio|bodega|lavanderia|vestidor/.test(tipo(de)) ? 60 : 70;
+    for (const [l, mar] of [[lar, 8], [lar, 4], [Math.min(lar, cabe), 4], [Math.min(lar, 80), 4], [Math.min(lar, 70), 4]]) {   // si una columna u otra puerta le quita sitio, se arrima más o se hace más angosta
+      if (l < Math.min(lar, min) || g && g.n < 250) continue;
+      for (const h of [0, 1]) { const a = hueco(t, l, h ? t.b : t.a, mar); if (a == null) continue; const esq = h ? r[o] + r[w] - a - l : a - r[o], n = esq + (h ? t.b - a - l : a - t.a) * .3 + (desde ? Math.hypot((t.e ? a + l / 2 : t.c) - desde[0], (t.e ? t.c : a + l / 2) - desde[1]) / 60 : 0) + (V.some(v => v.k === 'p' && choca(barre(v), crece(barre({ e: t.e, c: t.c, a, b: a + l, hacia }), 12))) ? 300 : 0); if (!g || n < g.n) g = { a, h, n, l }; }
+    }
+    return g && pon(k, t, g.a, g.l, de, { hacia: g.n > 250 && t.f >= 0 ? 1 - hacia : hacia, g: g.h });
+  }
+  /* 1. Lo que la persona ya decidió */
+  for (const r of C) if (r.m) (r.o || []).forEach((q, i) => {
+    const e = q.s % 2 ? 0 : 1, c = [r.y, r.x + r.w, r.y + r.h, r.x][q.s], base = e ? r.x : r.y, m = base + q.d + q.l / 2, t = T.find(t => t.e === e && t.c === c && t.a <= m && m <= t.b && t.n.includes(r.id)); if (!t) return;
+    const lar = Math.min(q.l, t.b - t.a - MURO); if (lar < 45 || (q.k === 'v' && t.d < 60)) return;
+    pon(q.k, t, topa(base + q.d, t.a + MURO / 2, t.b - MURO / 2 - lar), lar, r.id, { m: i, hacia: q.h ? (t.n[1] === r.id ? 0 : 1) : (t.n[1] === r.id ? 1 : 0), g: q.g || 0 });
+  });
+  const auto = id => id != null && !R[id].m, largo = t => t.b - t.a - MURO;
+  /* 2. Ambientes que se comunican sin puerta. La cocina abierta pierde la pared; la cerrada la conserva y lleva puerta. */
+  const abierta = id => tipo(id) !== 'cocina' || R[id].ab !== 0;
+  for (const [u, v] of ABIERTO) for (const t of T) {
+    const a = tipo(t.n[0]), b = tipo(t.n[1]); if (!((a === u && b === v) || (a === v && b === u)) || !auto(t.n[0]) || !auto(t.n[1]) || largo(t) < 70 || !abierta(t.n[0]) || !abierta(t.n[1])) continue;
+    const k = a === 'cocina' ? t.n[0] : b === 'cocina' ? t.n[1] : null; if (k != null && u !== 'comedor' && u !== 'salacomedor' && une.some(p => p.includes(k))) continue;
+    const lar = u === 'pasillo' && v !== 'pasillo' ? Math.min(largo(t), 120) : largo(t), p = hueco(t, lar, (t.a + t.b) / 2, 0); if (p != null) pon('a', t, p, lar, k ?? (a === v || (a === u && a === b) ? t.n[0] : t.n[1]), { hacia: 0, g: 0 });
+  }
+  /* La escalera se abre entera por donde se entra a subir (menos en la última planta) y por donde se llega (menos en la primera). */
+  V.esc = new Map();
+  for (const r of C) if (r.t === 'escalera') {
+    const E = escalera(int.get(r.id), orienta(S, r), Math.min(S.k, Math.max(0, S.np - 2))), pide = new Set(); if (S.k < S.np - 1 || S.np === 1) pide.add(E.entra); if (alta) { pide.add(E.sale); entra.add(r.id); } E.faltan = 0; V.esc.set(r.id, E); const debajo = !alta && S.np > 1 && S.es.b ? bajoEscalera(S, T, tipo, E, int.get(r.id), r) : null; if (r.m) { V.bajo = debajo; continue; }
+    for (const s of pide) {
+      const e = s % 2 ? 0 : 1, c = [r.y, r.x + r.w, r.y + r.h, r.x][s], L = T.filter(t => t.e === e && t.c === c && t.n[s === 0 || s === 3 ? 1 : 0] === r.id && t.f < 0 && largo(t) >= 70); let hay = false;
+      for (const t of L) { const o = t.n[0] === r.id ? t.n[1] : t.n[0]; if (!CIRCULA[tipo(o)] || CIRCULA[tipo(o)] < 1 || !auto(o)) continue; let lo = t.a + MURO / 2, hi = t.b - MURO / 2; if (debajo?.tapa && s === E.entra) { const [p, q] = debajo.tapa; if (p <= lo + 2) lo = Math.max(lo, q); else if (q >= hi - 2) hi = Math.min(hi, p); } if (hi - lo < 58) continue; const a = hueco(t, hi - lo, (lo + hi) / 2, 0); if (a != null) { pon('a', t, a, hi - lo, r.id, { hacia: 0, g: 0, boca: 1 }); hay = true; } } if (!hay) E.faltan++;
+    }
+    V.bajo = debajo;
+  }
+  /* 3. Ingreso desde la vía */
+  const social = { porche: 9, sala: 8, salacomedor: 8, comedor: 5, pasillo: 4, cocina: 2, escalera: 3, estudio: 1 };
+  if (!alta && ![...entra].some(id => social[tipo(id)])) {
+    const L = []; for (const t of T) { if (t.f < 0 || t.d < 90 || largo(t) < 100) continue; const de = t.n[1 - t.f], q = social[tipo(de)]; if (!q || !auto(de)) continue; const via = t.e ? (t.f ? S.l.f : S.l.p) : (t.f ? S.l.d : S.l.i); L.push({ t, de, n: q + (tipo(t.n[t.f]) === 'porche' ? 9 : 0) + (t.e && t.f ? 6 : 0) + (via.t === 'v' ? 3 : 0) + Math.min(2, largo(t) / 200) }); }
+    for (const { t, de } of L.sort((a, b) => b.n - a.n)) {
+      const r = R[de], lar = Math.min(100, largo(t) - 16), [, , o, w] = EJE[t.e]; let q = null;
+      for (const [x, m] of [[0, 22], [0, 8], [0, 4], [10, 4]]) { if (q || lar - x < 80 && x) break; for (const h of [0, 1]) { const l = lar - x, a = hueco(t, l, h ? t.b : t.a, m); if (a == null) continue; const n = Math.abs(a + l / 2 - (h ? r[o] + r[w] : r[o])) + (h ? 0 : 1); if (!q || n < q.n) q = { a, h, n, l }; } }
+      if (q) { pon('p', t, q.a, q.l, de, { hacia: t.n[1] === de ? 1 : 0, g: q.h, ingreso: 1 }); break; }
+    }
+  }
+  if (!alta) for (const r of C) if (auto(r.id) && (r.t === 'garaje' || r.t === 'local')) {                                              // portón a la vía
+    const t = T.filter(t => t.f >= 0 && t.n[1 - t.f] === r.id && (t.e ? (t.f ? S.l.f : S.l.p) : (t.f ? S.l.d : S.l.i)).t === 'v' && largo(t) >= 150).sort((a, b) => (b.e && b.f) - (a.e && a.f) || largo(b) - largo(a))[0];
+    if (t) for (let lar = Math.min(r.t === 'garaje' ? 300 : 240, largo(t) - 20); lar >= 130; lar -= 10) { const a = hueco(t, lar, (t.a + t.b) / 2, 5); if (a != null) { pon('g', t, a, lar, r.id, { hacia: 0, g: 0 }); entra.delete(r.id); break; } }
+  }
+  if (alta) { for (const r of C) if (r.t === 'escalera') { const s = V.esc.get(r.id).sale; desde = [r.x + [r.w / 2, r.w, r.w / 2, 0][s], r.y + [0, r.h / 2, r.h, r.h / 2][s]]; } } else { const v = V.find(v => v.ingreso); if (v) desde = v.e ? [(v.a + v.b) / 2, v.c] : [v.c, (v.a + v.b) / 2]; }
+  /* 4. Cada cuarto se conecta con lo que ya tiene entrada */
+  const cruza = (a, b) => tipo(a) === 'cocina' && R[a].ab === 0 && tipo(b) === 'pasillo';   // una cocina cerrada no se atraviesa
+  const llega = () => {                                        // desde el ingreso (o desde la escalera, arriba) y solo por donde se debe pasar
+    const E = [...entra].filter(id => !/garaje|local|patio|balcon|terraza/.test(tipo(id))), so = E.filter(id => LIBRE.test(tipo(id))), v = new Set(so.length ? so : E); for (let s = true; s;) { s = false; for (const [p, q] of une) for (const [a, b] of [[p, q], [q, p]]) if (v.has(a) && !v.has(b) && deja(tipo(a), tipo(b)) && !cruza(a, b)) { v.add(b); s = true; } } return v;
+  };
+  const prin = principal(S), no = new Set();
+  for (let s = true; s;) {
+    s = false; const v = llega(); let g = null;
+    for (const t of T) for (const k of [0, 1]) {
+      const de = t.n[k], a = t.n[1 - k]; if (!auto(de) || a == null || v.has(de) || !v.has(a) || no.has(t) || /porche|escalera/.test(tipo(de)) || /porche|balcon|terraza/.test(tipo(a)) || (tipo(a) === 'escalera' && tipo(de) !== 'pasillo' && tipo(de) !== 'estar')) continue;
+      const lar = Math.min(TIPOS[tipo(de)].p || 90, largo(t) - 16); if (lar < 60) continue;
+      let n = PASA[tipo(de)]?.[tipo(a)]; if (!n || !deja(tipo(a), tipo(de)) || cruza(a, de)) continue; const banos = C.filter(r => r.t === 'bano'), camas = C.filter(r => r.t === 'dormitorio').length;
+      if (tipo(de) === 'bano' && tipo(a) === 'dormitorio' && camas > 1 && !banos.some(r => r.id !== de && v.has(r.id))) continue;   // el único baño no puede quedar dentro de un dormitorio
+      if (tipo(de) === 'bano' && a === prin && C.filter(r => r.t === 'bano').length > 1 && C.some(r => r.t === 'bano' && r.id !== de && v.has(r.id))) n = 12;   // baño propio del dormitorio principal
+      n += (tipo(de) === 'pasillo' ? 4 : /dormitorio|bano/.test(tipo(de)) ? 0 : 2) + Math.min(1, largo(t) / 120) - (desde ? Math.min(.9, Math.hypot((t.e ? topa(desde[0], t.a, t.b) : t.c) - desde[0], (t.e ? t.c : topa(desde[1], t.a, t.b)) - desde[1]) / 800) : 0); if (!g || n > g.n) g = { n, t, de, lar };
+    }
+    if (g) { s = true; if (/balcon|terraza/.test(tipo(g.de))) { let a = null, l = g.lar; for (; l >= 80 && (a = hueco(g.t, l, (g.t.a + g.t.b) / 2)) == null; l -= 20); if (a != null) pon('c', g.t, a, l, g.de, { hacia: 0, g: 0 }); else if (!puerta(g.t, g.de, Math.min(80, largo(g.t) - 16))) no.add(g.t); } else if (!puerta(g.t, g.de, g.lar)) no.add(g.t); }
+  }
+  const v = llega();
+  if (!alta) for (const r of C) if (auto(r.id) && !v.has(r.id) && !/porche|garaje|local|dormitorio|bano|medio|vestidor/.test(r.t)) { const t = T.filter(t => t.f >= 0 && t.n[1 - t.f] === r.id && t.d >= 90 && largo(t) >= 76).sort((a, b) => largo(b) - largo(a))[0]; if (t) puerta(t, r.id, Math.min(90, largo(t) - 16)); }
+  /* salida al patio de atrás */
+  if (!alta && !V.some(q => q.k !== 'v' && q.f === 0 && q.e)) for (const u of ['lavanderia', 'cocina', 'pasillo', 'comedor']) { const t = T.find(t => t.f === 0 && t.e && tipo(t.n[1]) === u && auto(t.n[1]) && t.d >= 90 && largo(t) >= 86); if (t && puerta(t, t.n[1], u === 'pasillo' ? Math.min(90, largo(t) - 10) : 80)) break; }
+  /* 5. Ventanas */
+  for (const r of C) if (auto(r.id) && TIPOS[r.t].v) {
+    const L = T.filter(t => t.f >= 0 && t.n[1 - t.f] === r.id && t.d >= 95).map(t => ({ t, n: Math.min(largo(t), 330) / 100 + (t.e ? 1.4 : 0) + (t.d > 250 ? .8 : 0) })).sort((a, b) => b.n - a.n); let q = /^sala|estar/.test(r.t) ? 2 : 1;
+    for (const { t } of L) { if (!q) break; for (const [f, mar] of [[1, 15], [.75, 15], [.5, 15], [.5, 6], [.35, 6]]) { const lar = cinco(Math.min(TIPOS[r.t].v * f, largo(t) - 40)), a = lar >= 40 ? hueco(t, lar, (t.a + t.b) / 2, mar) : null; if (a != null) { pon('v', t, a, lar, r.id); q--; break; } } }
+  }
+  if (V.bajo) { const r = C.find(r => r.t === 'escalera'); V.bajo = bajoEscalera(S, T, tipo, V.esc.get(r.id), int.get(r.id), r, V); int.set(-1, V.bajo.r); if (V.bajo.puerta) V.push(V.bajo.puerta); }
+  V.T = T; V.hueco = hueco; V.llega = llega(); V.int = int; return V;
+}
+/* Vanos a mano: al tocar uno, su cuarto deja de acomodarlos solo y recuerda los suyos. */
+const deCuarto = (r, v) => ({ k: v.k, s: v.e ? (v.c === r.y ? 0 : 2) : (v.c === r.x ? 3 : 1), d: v.a - (v.e ? r.x : r.y), l: v.b - v.a, g: v.g || 0, h: v.hacia === (v.n[1] === r.id ? 1 : 0) ? 0 : 1 });
+const congela = (S, V, id, f = o => o) => ({ ...S, c: S.c.map(r => r.id === id ? { ...r, m: 1, o: f(V.filter(v => v.de === id && !v.bajo).map(v => deCuarto(r, v))) } : r) });
+const quitaVano = (S, V, v) => { const i = V.filter(q => q.de === v.de).indexOf(v); return congela(S, V, v.de, o => o.filter((_, j) => j !== i)); };
+const cambiaVano = (S, V, v, x) => { const i = V.filter(q => q.de === v.de).indexOf(v); return congela(S, V, v.de, o => o.map((q, j) => j === i ? { ...q, ...x } : q)); };
+/* Pone un vano en la pared más cercana a x,y. Devuelve { S, id, i } o null si ahí no va. V son los vanos sin el que se mueve. */
+function ponVano(S, V, k, x, y, l, x0 = {}) {
+  const R = Object.fromEntries(S.c.map(r => [r.id, r])), cerr = id => id != null && !TIPOS[R[id].t].abierto; let g = null;
+  for (const t of V.T) {
+    if ((!cerr(t.n[0]) && !cerr(t.n[1])) || (k === 'v' && (t.f < 0 || t.d < 60)) || t.b - t.a - MURO < 50 || (k !== 'v' && t.n.every(i => i != null && R[i].t === 'dormitorio'))) continue;   // entre dos dormitorios no va puerta
+    const [u, v] = t.e ? [x, y] : [y, x], d = Math.hypot(u - topa(u, t.a, t.b), v - t.c); if (!g || d < g.d) g = { t, d, u, lado: v >= t.c ? 1 : 0 };
+  }
+  if (!g) return null; const { t, u } = g, lar = Math.min(l, cinco(t.b - t.a - MURO - 4)), a = V.hueco(t, lar, cinco(u), 2); if (a == null) return null;
+  const id = cerr(t.n[g.lado]) ? t.n[g.lado] : t.n[1 - g.lado], r = R[id], q = { k, s: t.e ? (t.c === r.y ? 0 : 2) : (t.c === r.x ? 3 : 1), d: a - (t.e ? r.x : r.y), l: lar, g: x0.g ?? (a - t.a < t.b - a - lar ? 0 : 1), h: x0.h || 0 };
+  const N = congela(S, V, id, o => [...o, q]); return { S: N, id, i: N.c.find(c => c.id === id).o.length - 1, d: g.d };
+}
+const entreCamas = (S, V, x, y) => { let g = null; for (const t of V.T) { const [u, v] = t.e ? [x, y] : [y, x], d = Math.hypot(u - topa(u, t.a, t.b), v - t.c); if (!g || d < g.d) g = { t, d }; } return !!g && g.t.n.every(i => S.c.find(r => r.id === i)?.t === 'dormitorio'); };   // ¿la pared más cercana separa dos dormitorios?
+const principal = S => { const D = S.c.filter(r => r.t === 'dormitorio'); return D.length ? D.reduce((a, b) => b.w * b.h > a.w * a.h ? b : a).id : null; };
+function nombres(S) {                                           // se numeran a lo largo de toda la casa; los pasillos, por planta
+  const P = plantas(S), n = cuenta(P.flat()), i = {}, m = {}; for (const C of P) { const aqui = cuenta(C); i.pasillo = 0; for (const r of C) { i[r.t] = (i[r.t] || 0) + 1; const k = r.t !== 'escalera' && (r.t === 'pasillo' ? aqui : n)[r.t] > 1 ? ' ' + i[r.t] : ''; m[r.id] = { n: TIPOS[r.t].n + k, s: (TIPOS[r.t].s || TIPOS[r.t].n) + k }; }
+    const H = C.filter(r => r.t === 'pasillo'); for (const r of H) { const hall = Math.min(r.w, r.h) - MURO >= 135, mudo = H.some(q => q !== r && contacto(r, q) >= 60 && (q.w * q.h > r.w * r.h || (q.w * q.h === r.w * r.h && q.id < r.id))), t = hall ? 'Hall' : 'Pasillo'; m[r.id] = { n: t, s: t, mudo }; }
+  } return m;
+}
+const metros = (v, d = 2) => (v / 100).toFixed(d).replace('.', ',');
+function revisa(S, V = vanos(S)) {
+  const A = [], N = nombres(S), n = cuenta(plantas(S).flat()), abajo = S.k ? S.pl[0].filter(r => !TIPOS[r.t].cielo) : null, zk = S.k ? zona(S) : null, vuela = S.k ? Math.max(volado(S, 'f'), volado(S, 'p'), volado(S, 'i'), volado(S, 'd')) : 0;
+  for (const r of S.c) {
+    const T = TIPOS[r.t], I = V.int.get(r.id), lo = Math.min(I.w, I.h), pone = (k, m) => A.push({ k, id: r.id, m: `${N[r.id].n}: ${m}` });
+    if (r.t !== 'escalera' && lo < T.min - 1) pone('min', `tiene ${metros(lo)} m por dentro y lo mínimo es ${metros(T.min)} m.`);
+    const claro = id => V.some(v => (v.k === 'v' && v.de === id) || (v.k === 'c' && v.n.includes(id)));   // la cocina abierta se ventila por la sala o el comedor
+    if (/^(dormitorio|sala|salacomedor|estudio|estar|cocina)$/.test(r.t) && !claro(r.id) && !(r.t === 'cocina' && V.some(v => v.k === 'a' && v.b - v.a >= 90 && v.n.includes(r.id) && v.n.some(i => i != null && i !== r.id && /sala|comedor/.test(S.c.find(q => q.id === i)?.t) && claro(i))))) pone('luz', 'no tiene ventana. Necesita una pared que dé a la calle o a un patio.');
+    if (r.t === 'escalera') { const e = V.esc.get(r.id); if (e.cabe < e.N) pone('min', `caben ${e.cabe} subidas y para ${metros(S.al[Math.min(S.k, 2)])} m hacen falta ${e.N}. Dale más espacio o cambia el tipo.`); else if (!e.ancho) pone('min', `los tramos quedan con menos de ${metros(S.es.an)} m de ancho.`); if (e.faltan && !r.m) pone('acceso', S.np === 1 || !S.k ? 'no hay cómo entrar a subir. Gírala o ponle un pasillo o la sala al lado.' : 'no hay cómo salir de ella en esta planta. Gírala o ponle un pasillo al lado.'); }
+    else if (r.t !== 'porche' && !V.llega.has(r.id) && !aparte(S, V, r)) pone('acceso', /dormitorio|bano|medio|estudio/.test(r.t) ? `no tiene entrada desde ${S.k ? 'el hall' : 'el pasillo, la sala o el comedor'}.` : S.k ? 'no se puede entrar desde el hall.' : 'no se puede entrar desde el resto de la casa.');
+    if (abajo) { let m = 0; for (const [x, y] of [[r.x, r.y], [r.x + r.w, r.y], [r.x, r.y + r.h], [r.x + r.w, r.y + r.h]]) m = Math.max(m, Math.min(9999, ...abajo.map(q => Math.hypot(Math.max(q.x - x, 0, x - q.x - q.w), Math.max(q.y - y, 0, y - q.y - q.h))))); const pasa = Math.max(zk.X0 - r.x, zk.Y0 - r.y, r.x + r.w - zk.X1, r.y + r.h - zk.Y1); if (pasa > 5) pone('aire', `vuela ${metros(pasa)} m más de lo permitido. Achícalo o agranda la planta baja.`); else if (m > vuela * 1.42 + 15) pone('aire', `queda en el aire: debajo no hay casa en ${metros(m)} m.`); }
+  }
+  if (S.es.b && S.np > 1 && !S.k) { const e = S.c.find(r => r.t === 'escalera'), q = S.es.b === 1 ? 'Baño bajo la escalera' : 'Bodega bajo la escalera'; if (e) { if (!V.bajo) A.push({ k: 'bajo', id: e.id, m: `${q}: no hay espacio debajo del último tramo.` }); else if (!V.bajo.puerta) A.push({ k: 'bajo', id: e.id, m: `${q}: no tiene por dónde entrar. El último tramo debe dar al hall o a la sala.` }); else if (S.es.b === 1 && V.bajo.medidas[0] < 89) A.push({ k: 'bajo', id: e.id, m: `${q}: quedan ${metros(V.bajo.medidas[0])} m de ancho y lo mínimo es 0,90 m. Dale más ancho al tramo.` }); } }
+  if (!n.bano) A.push({ k: 'falta', t: 'bano', m: 'Falta un baño.' }); if (!n.cocina) A.push({ k: 'falta', t: 'cocina', m: 'Falta la cocina.' });
+  return A;
+}
+
+/* ---------- Muebles ---------- */
+/* w × h en cm con el respaldo arriba. p: va contra la pared. alto: no va delante de una ventana. l: largo ajustable [mín, máx]. */
+const O_ = (x, y, a, b = a) => `M${x - a} ${y}a${a} ${b} 0 1 0 ${2 * a} 0a${a} ${b} 0 1 0 ${-2 * a} 0`, B_ = (x, y, w, h, r = 0) => r ? `M${x + r} ${y}h${w - 2 * r}q${r} 0 ${r} ${r}v${h - 2 * r}q0 ${r} ${-r} ${r}h${2 * r - w}q${-r} 0 ${-r} ${-r}v${2 * r - h}q0 ${-r} ${r} ${-r}z` : `M${x} ${y}h${w}v${h}h${-w}z`;
+const almohadas = w => w > 120 ? B_(8, 8, w / 2 - 12, 36, 8) + B_(w / 2 + 4, 8, w / 2 - 12, 36, 8) : B_(14, 8, w - 28, 36, 8), cama = (w, h) => B_(0, 0, w, h, 6) + almohadas(w) + `M0 62h${w}M0 78h${w}`;
+const sillas = (w, y, n) => Array.from({ length: n }, (_, i) => B_(w * (i + .5) / n - 21, y, 42, 42, 8)).join(''), sofa = n => (w, h) => B_(0, 0, w, h, 14) + `M18 ${h}V22H${w - 18}V${h}` + Array.from({ length: n - 1 }, (_, i) => `M${18 + (w - 36) * (i + 1) / n} 22V${h}`).join('');
+const MUEBLES = {
+  meson:     { c: 'A', n: 'Mesón', w: 120, h: 60, p: 1, l: [20, 400], d: (w, h) => B_(0, 0, w, h) },
+  fregadero: { c: 'B', n: 'Fregadero', w: 80, h: 60, p: 1, d: (w, h) => B_(0, 0, w, h) + B_(14, 14, w - 28, 34, 7) + `M${w / 2} 5v14` + O_(w / 2, 32, 2.5) },
+  estufa:    { c: 'C', n: 'Cocina de hornillas', w: 60, h: 60, p: 1, d: (w, h) => B_(0, 0, w, h) + O_(17, 17, 9) + O_(43, 17, 9) + O_(17, 40, 9) + O_(43, 40, 9) + `M0 54h60` },
+  refri:     { c: 'D', n: 'Refrigeradora', w: 70, h: 70, p: 1, alto: 1, d: (w, h) => B_(0, 0, w, h, 4) + `M0 60h${w}M${w - 12} 64h-16` },
+  barra:     { c: 'E', n: 'Barra', w: 160, h: 50, l: [90, 300], d: (w, h) => { const n = Math.max(1, Math.floor(w / 62)); let o = B_(0, 0, w, h, 5); for (let i = 0; i < n; i++) o += O_(w * (i + .5) / n, h + 20, 15); return o; } },
+  isla:      { c: 'F', n: 'Isla', w: 150, h: 85, l: [100, 260], d: (w, h) => B_(0, 0, w, h, 4) + B_(8, 8, w - 16, h - 16, 3) },
+  ducha:     { c: 'G', n: 'Ducha', w: 90, h: 90, p: 1, l: [70, 160], d: (w, h) => B_(0, 0, w, h) + `M0 0L${w} ${h}M${w} 0L0 ${h}` + O_(w / 2, h / 2, 5) },
+  tina:      { c: 'H', n: 'Tina', w: 160, h: 75, p: 1, d: (w, h) => B_(0, 0, w, h) + B_(8, 8, w - 16, h - 16, 26) + O_(26, h / 2, 3) },
+  inodoro:   { c: 'I', n: 'Inodoro', w: 40, h: 65, p: 1, d: () => B_(1, 0, 38, 18, 4) + O_(20, 42, 17, 23) + O_(20, 44, 11, 16) },
+  lavamanos: { c: 'J', n: 'Lavamanos', w: 50, h: 45, p: 1, d: (w, h) => B_(0, 0, w, h, 10) + O_(w / 2, 25, 17, 13) + `M${w / 2} 4v10` },
+  mesonb:    { c: 'K', n: 'Mesón con lavamanos', w: 100, h: 52, p: 1, l: [80, 220], d: (w, h) => B_(0, 0, w, h) + O_(w / 2, 29, 20, 14) + `M${w / 2} 5v11` },
+  cama1:     { c: 'L', n: 'Cama de 1½ plaza', w: 105, h: 190, p: 1, d: cama },
+  cama2:     { c: 'M', n: 'Cama de 2 plazas', w: 135, h: 190, p: 1, d: cama },
+  cama3:     { c: 'N', n: 'Cama de 2½ plazas', w: 160, h: 200, p: 1, d: cama },
+  cama4:     { c: 'O', n: 'Cama de 3 plazas', w: 200, h: 200, p: 1, d: cama },
+  velador:   { c: 'P', n: 'Velador', w: 45, h: 40, p: 1, d: (w, h) => B_(0, 0, w, h, 3) + O_(w / 2, h / 2, 9) },
+  closet:    { c: 'Q', n: 'Clóset', w: 180, h: 60, p: 1, alto: 1, l: [90, 400], d: (w, h) => { let o = B_(0, 0, w, h) + `M0 28h${w}`; for (let x = 14; x < w - 6; x += 20) o += `M${x} 10l4 36`; return o + `M${w / 2} 60v-6`; } },
+  escritorio:{ c: 'R', n: 'Escritorio', w: 120, h: 60, p: 1, l: [90, 200], d: (w, h) => B_(0, 0, w, h, 3) + B_(w / 2 - 22, 42, 44, 44, 10) },
+  tocador:   { c: 'S', n: 'Tocador', w: 100, h: 45, p: 1, d: (w, h) => B_(0, 0, w, h, 3) + `M15 5h${w - 30}` + O_(w / 2, 56, 17) },
+  sofa3:     { c: 'T', n: 'Sofá de 3 puestos', w: 210, h: 90, p: 1, d: sofa(3) },
+  sofa2:     { c: 'U', n: 'Sofá de 2 puestos', w: 150, h: 90, p: 1, d: sofa(2) },
+  sillon:    { c: 'V', n: 'Sillón', w: 85, h: 85, p: 1, d: sofa(1) },
+  centro:    { c: 'W', n: 'Mesa de centro', w: 100, h: 55, d: (w, h) => B_(0, 0, w, h, 8) + B_(8, 8, w - 16, h - 16, 5) },
+  tv:        { c: 'X', n: 'Mueble de TV', w: 160, h: 40, p: 1, l: [100, 260], d: (w, h) => B_(0, 0, w, h, 3) + `M22 14h${w - 44}` },
+  mesa4:     { c: 'Y', n: 'Comedor de 4 puestos', w: 120, h: 164, d: w => B_(0, 40, w, 84, 6) + sillas(w, 0, 2) + sillas(w, 122, 2) },
+  mesa6:     { c: 'Z', n: 'Comedor de 6 puestos', w: 175, h: 170, d: w => B_(0, 40, w, 90, 6) + sillas(w, 0, 3) + sillas(w, 128, 3) },
+  mesa8:     { c: 'a', n: 'Comedor de 8 puestos', w: 230, h: 180, d: w => B_(0, 40, w, 100, 6) + sillas(w, 0, 4) + sillas(w, 138, 4) },
+  redonda:   { c: 'b', n: 'Mesa redonda', w: 180, h: 180, d: () => O_(90, 90, 54) + B_(69, 0, 42, 38, 8) + B_(69, 142, 42, 38, 8) + B_(0, 69, 38, 42, 8) + B_(142, 69, 38, 42, 8) },
+  lavadora:  { c: 'c', n: 'Lavadora', w: 60, h: 60, p: 1, d: (w, h) => B_(0, 0, w, h, 4) + O_(30, 34, 19) + `M8 9h14` },
+  secadora:  { c: 'd', n: 'Secadora', w: 60, h: 60, p: 1, d: (w, h) => B_(0, 0, w, h, 4) + O_(30, 34, 19) + O_(30, 34, 11) + `M8 9h14` },
+  piedra:    { c: 'e', n: 'Piedra de lavar', w: 80, h: 60, p: 1, d: (w, h) => B_(0, 0, w, h) + B_(7, 8, 28, h - 16, 4) + [16, 26, 36, 46].map(y => `M42 ${y}h${w - 49}`).join('') },
+  librero:   { c: 'f', n: 'Librero', w: 120, h: 32, p: 1, alto: 1, l: [60, 300], d: (w, h) => { let o = B_(0, 0, w, h); for (let x = 30; x < w; x += 30) o += `M${x} 0v${h}`; return o; } },
+  estante:   { c: 'g', n: 'Estantería', w: 150, h: 45, p: 1, alto: 1, l: [60, 400], d: (w, h) => B_(0, 0, w, h) + `M0 0L${w} ${h}M${w} 0L0 ${h}` },
+  mostrador: { c: 'h', n: 'Mostrador', w: 180, h: 55, l: [90, 400], d: (w, h) => B_(0, 0, w, h, 3) + `M0 14h${w}` },
+  auto:      { c: 'i', n: 'Auto', w: 180, h: 440, d: () => B_(0, 0, 180, 440, 40) + 'M20 128Q90 96 160 128L146 176Q90 160 34 176zM36 326Q90 340 144 326L156 368Q90 390 24 368zM34 190v124M146 190v124' },
+  moto:      { c: 'j', n: 'Moto', w: 80, h: 200, d: () => B_(28, 0, 24, 58, 12) + B_(28, 142, 24, 58, 12) + B_(26, 66, 28, 78, 12) + 'M4 52Q40 36 76 52' },
+  hamaca:    { c: 'k', n: 'Hamaca', w: 240, h: 70, d: () => 'M0 35L30 35M210 35L240 35M30 35Q120 -22 210 35Q120 92 30 35zM30 35Q120 12 210 35M30 35Q120 58 210 35' },
+  parrilla:  { c: 'l', n: 'Parrilla', w: 110, h: 60, p: 1, d: (w, h) => B_(0, 0, w, h, 3) + B_(10, 10, 60, 40, 3) + [20, 30, 40, 50, 60].map(x => `M${x} 10v40`).join('') },
+  planta:    { c: 'm', n: 'Planta', w: 50, h: 50, d: () => O_(25, 25, 11) + [0, 1, 2, 3, 4, 5].map(i => { const a = i * Math.PI / 3, x = 25 + 24 * Math.cos(a), y = 25 + 24 * Math.sin(a), p = 25 + 15 * Math.cos(a + .7), q = 25 + 15 * Math.sin(a + .7); return `M25 25Q${p.toFixed(0)} ${q.toFixed(0)} ${x.toFixed(0)} ${y.toFixed(0)}`; }).join('') },
+  arbol:     { c: 'n', n: 'Árbol', w: 160, h: 160, d: () => { let o = 'M'; for (let i = 0; i <= 12; i++) { const a = i * Math.PI / 6, r = 70, x = 80 + r * Math.cos(a), y = 80 + r * Math.sin(a); o += i ? `A20 20 0 0 1 ${x.toFixed(0)} ${y.toFixed(0)}` : `${x.toFixed(0)} ${y.toFixed(0)}`; } return o + O_(80, 80, 6); } }
+};
+const PIEZA = Object.fromEntries(Object.entries(MUEBLES).map(([k, m]) => [m.c, k]));
+const CAMAS = ['cama1', 'cama2', 'cama3', 'cama4'];
+const SURTIDO = {                                              // lo que se puede poner en cada cuarto
+  cocina: ['meson', 'fregadero', 'estufa', 'refri', 'barra', 'isla', 'mesa4'], bano: ['ducha', 'tina', 'inodoro', 'lavamanos', 'mesonb'], medio: ['inodoro', 'lavamanos', 'mesonb'], dormitorio: [...CAMAS, 'velador', 'closet', 'escritorio', 'tocador', 'tv', 'sillon'],
+  sala: ['sofa3', 'sofa2', 'sillon', 'centro', 'tv', 'librero', 'hamaca', 'planta'], comedor: ['mesa4', 'mesa6', 'mesa8', 'redonda', 'librero', 'planta'], salacomedor: ['sofa3', 'sofa2', 'sillon', 'centro', 'tv', 'mesa4', 'mesa6', 'redonda', 'hamaca', 'planta'],
+  lavanderia: ['lavadora', 'secadora', 'piedra', 'meson', 'estante'], estudio: ['escritorio', 'librero', 'sillon', 'sofa2', 'cama1'], bodega: ['estante'], garaje: ['auto', 'moto', 'estante'], local: ['mostrador', 'estante', 'mesa4', 'escritorio', 'refri'],
+  porche: ['hamaca', 'sillon', 'planta', 'redonda'], patio: ['arbol', 'planta', 'hamaca', 'parrilla', 'redonda', 'piedra'], pasillo: ['librero', 'planta'], escalera: [], estar: ['sofa3', 'sofa2', 'sillon', 'centro', 'tv', 'librero', 'escritorio', 'planta'], vestidor: ['closet', 'tocador'], balcon: ['sillon', 'planta', 'hamaca', 'redonda'], terraza: ['redonda', 'parrilla', 'hamaca', 'sillon', 'planta', 'lavadora', 'piedra']
+};
+const huella = p => { const m = MUEBLES[p.k], w = p.l || m.w, h = p.f || m.h; return p.r % 2 ? { x: p.x, y: p.y, w: h, h: w } : { x: p.x, y: p.y, w, h }; };   // lo que ocupa en el piso, ya girado
+const solape = (r, q) => Math.max(0, Math.min(r.x + r.w, q.x + q.w) - Math.max(r.x, q.x)) * Math.max(0, Math.min(r.y + r.h, q.y + q.h) - Math.max(r.y, q.y));
+/* Zonas del cuarto que un mueble no debe tapar: el barrido de las puertas, los pasos y (solo lo alto) las ventanas. */
+function libres(r, V) {
+  const Z = [], { x: X, y: Y, w: W, h: H } = V.int.get(r.id);
+  for (const v of V) {
+    const k = v.n.indexOf(r.id); if (k < 0) continue; const l = v.b - v.a, u = v.a - (v.e ? X : Y), largo = v.k === 'p' && v.hacia === k ? l : v.k === 'v' ? 30 : 60;
+    const [a, b] = v.k === 'a' && l > 170 ? [u + 72, l - 144] : v.k === 'p' ? [u - 4, l + 8] : [u, l], m = k ? 0 : (v.e ? H : W) - largo;
+    Z.push({ ...(v.e ? { x: a, y: m, w: b, h: largo } : { x: m, y: a, w: largo, h: b }), k: v.k, lado: v.e ? (k ? 0 : 2) : (k ? 3 : 1), l });
+  }
+  return Z;
+}
+/* Arreglos típicos en un cuarto de a × b con la pared principal arriba. Cada pieza: [mueble, x, y, giro, largo, fondo]. */
+const mesonada = (x0, x1, L, y = 0) => { const f = L.reduce((s, k) => s + (MUEBLES[k].w), 0), s = x1 - x0 - f; if (s < -1) return null; const o = []; let x = x0; const g = s < 25 ? [0, 0, s] : L.length > 1 ? [Math.min(35, s * .25), s - Math.min(35, s * .25) * 2, Math.min(35, s * .25)] : [s / 2, s / 2]; g.forEach((d, i) => { if (d > 5) o.push(['meson', x, y, 0, d]); x += d; if (L[i]) { o.push([L[i], x, y, 0]); x += MUEBLES[L[i]].w; } }); return o; };
+const ARREGLOS = {
+  cocina(a, b) {
+    const A = [], una = mesonada(70, a, ['estufa', 'fregadero']), lado = y => Math.min(y, 185), pega = (L, y) => L.map(([k, x, , , l]) => [k, a - 60, x + y, 1, l]); if (una) A.push([0, [['refri', 0, 0, 0], ...una]]);
+    if (a >= 150 && b >= 190) A.push([-4, [...mesonada(0, a - 60, ['fregadero']), ['meson', a - 60, 0, 0, 60], ...pega(mesonada(0, lado(b - 130), ['estufa']), 60), ['refri', a - 70, 60 + lado(b - 130), 1]]]);
+    if (a >= 215 && b >= 125) A.push([-3.8, [['refri', 0, 0, 0], ...mesonada(70, a - 60, ['fregadero']), ['meson', a - 60, 0, 0, 60], ...pega(mesonada(0, lado(b - 60), ['estufa']), 60)]]);
+    const dos = mesonada(0, a, ['estufa', 'fregadero']); if (dos) A.push([5, dos]); const min = mesonada(0, a, ['fregadero']); if (min) A.push([14, min]); return A;
+  },
+  bano(a, b) {
+    const A = [], d = b <= 135 ? b : Math.min(110, b), ds = a >= 235 ? 95 : a >= 205 ? 85 : 75, x = ds + 12;
+    if (a - ds >= 260 - 95) A.push([a >= 300 ? -1 : 0, [['ducha', 0, 0, 0, ds, d], ['inodoro', x, 0, 0], ['mesonb', x + 52, 0, 0, Math.min(140, a - x - 52)]]]);
+    if (a >= ds + 112) A.push([1, [['ducha', 0, 0, 0, ds, d], ['inodoro', x, 0, 0], ['lavamanos', Math.min(a - 50, x + 56), 0, 0]]]);
+    if (b >= 160) { A.push([2, [['ducha', 0, 0, 0, Math.min(90, a), Math.min(90, b - 70)], ['inodoro', 0, b - 65, 2], ['lavamanos', a - 50, b - 45, 2]]]); if (a >= 145) A.push([2.5, [['ducha', 0, 0, 0, 80, 90], ['inodoro', a - 45, 0, 0], ['lavamanos', a - 45, 80, 1]]]); }
+    A.push([6, [['ducha', 0, 0, 0, Math.min(80, a), Math.min(80, b)], ['inodoro', Math.min(a - 40, 90), 0, 0]]]); return A;
+  },
+  medio: (a, b) => [[0, [['inodoro', 6, 0, 0], ['lavamanos', a - 50, 0, 0]]], [1, [['inodoro', (a - 40) / 2, 0, 0], ['lavamanos', a - 45, b - 50, 1]]], [4, [['inodoro', (a - 40) / 2, 0, 0], ['lavamanos', (a - 50) / 2, b - 45, 2]]]],
+  dormitorio(a, b, r, gran) {
+    const A = []; for (const [k, n] of [[gran ? 'cama3' : 'cama2', 0], ['cama2', 1.5], ['cama1', 5]]) {
+      const { w, h } = MUEBLES[k]; if (h + 45 > b || w + 45 > a) continue;
+      for (const [x, m] of [[(a - w) / 2, 0], [47, .6], [a - w - 47, .6]]) {
+        const ve = []; if (x >= 45) ve.push(['velador', x - 46, 0, 0]); if (a - x - w >= 45) ve.push(['velador', x + w + 1, 0, 0]); const base = [[k, x, 0, 0], ...ve], sob = b - h - 60;
+        if (sob >= 55) for (const l of [Math.min(240, a), Math.min(180, a - 100), Math.min(140, a - 100)]) if (l >= 110) { A.push([n + m + (240 - l) / 90, [...base, ['closet', a - l, b - 60, 2, l]]]); A.push([n + m + (240 - l) / 90, [...base, ['closet', 0, b - 60, 2, l]]]); }
+        const der = a - x - w - 60; if (der >= 50) for (const l of [Math.min(200, b), Math.min(150, b - 100)]) if (l >= 110) A.push([n + m + .4 + (240 - l) / 90, [base[0], ...ve.filter(v => v[1] < x), ['closet', a - 60, b - l, 1, l]]]);
+        A.push([n + m + 9, base]);
+      }
+    } return A;
+  },
+  sala(a, b) {
+    const A = [], s = a >= 320 ? 'sofa3' : 'sofa2', w = MUEBLES[s].w;
+    for (const [x, m] of [[(a - w) / 2, 0], [0, .5], [a - w, .5], [Math.max(0, a - w - 95), .3], [Math.min(95, a - w), .3]]) {
+      const c = ['centro', x + w / 2 - 50, 125, 0], base = [[s, x, 0, 0], c], tv = ['tv', topa(x + w / 2 - 80, 0, a - 160), b - 40, 2];
+      if (b >= 270 && a >= 160) { if (x >= 95 && b >= 300) A.push([m - 2.2, [...base, ['sofa2', 0, 100, 3], tv]]); if (x >= 90) A.push([m - 1, [...base, ['sillon', 0, 108, 3], tv]]); A.push([m, [...base, tv]]); }
+      if (x >= 95 && b >= 260) A.push([m + 1.5, [...base, ['sofa2', 0, 100, 3]]]); A.push([m + 3, base]);
+    }
+    A.push([7, [['sofa2', (a - 150) / 2, 0, 0]]]); return A;
+  },
+  comedor(a, b) { const A = [], m = (k, n) => { const { w, h } = MUEBLES[k]; if (a >= w + 80 && b >= h + 60) A.push([n, [[k, (a - w) / 2, (b - h) / 2, 0]]]); }; m('mesa8', a * b > 16e4 ? 0 : 3); m('mesa6', 1); m('mesa4', 2); if (!A.length) A.push([5, [['mesa4', (a - 120) / 2, (b - 164) / 2, 0]]]); return A; },
+  salacomedor(a, b) {                                          // comedor de un lado, sala del otro, a lo largo
+    const A = []; if (b >= 380) { const k = a >= 290 && b >= 470 ? 'mesa6' : 'mesa4', m = MUEBLES[k], h = b - m.h - 50; for (const [n, L] of ARREGLOS.sala(a, h)) A.push([n, [[k, (a - m.w) / 2, 25, 0], ...L.map(([q, x, y, r, ...z]) => [q, x, y + m.h + 50, r, ...z])]]); for (const [n, L] of ARREGLOS.sala(a, h)) A.push([n + .3, [[k, (a - m.w) / 2, 25, 0], ...L.map(([q, x, y, r, ...z]) => { const g = MUEBLES[q], w = r % 2 ? g.w : g.h; return [q, x, b - y - w, r === 0 ? 2 : r === 2 ? 0 : r, ...z]; })]]); }
+    A.push([9, [['mesa4', 20, (b - 164) / 2, 0]]]); return A;
+  },
+  lavanderia: a => { const A = []; for (const [n, L] of [[0, ['piedra', 'lavadora', 'secadora']], [1, ['piedra', 'lavadora']], [3, ['lavadora']]]) { let x = 0; const o = L.map(k => { const q = [k, x, 0, 0]; x += MUEBLES[k].w + 2; return q; }); if (x <= a + 2) A.push([n, o]); } return A; },
+  estar: (a, b) => ARREGLOS.sala(a, b),
+  vestidor: (a, b) => [[0, [['closet', 0, 0, 0, a], ...(b >= 190 ? [['closet', 0, b - 60, 2, a]] : [])]], [2, [['closet', 0, 0, 0, a]]]],
+  balcon: (a, b) => a >= 200 && b >= 75 ? [[0, [['planta', 5, 5, 0], ['sillon', a - 95, 0, 0]]], [1, [['planta', 5, 5, 0]]]] : [],
+  terraza: (a, b) => a >= 260 && b >= 260 ? [[0, [['redonda', (a - 180) / 2, (b - 180) / 2, 0], ['parrilla', 5, 0, 0]]], [2, [['redonda', (a - 180) / 2, (b - 180) / 2, 0]]]] : [[0, [['planta', 5, 5, 0]]]],
+  estudio: (a, b) => [[0, [['escritorio', (a - 140) / 2, 0, 0, 140], ['librero', 0, b - 32, 2, Math.min(180, a - 95)]]], [0, [['escritorio', (a - 140) / 2, 0, 0, 140], ['librero', a - Math.min(180, a - 95), b - 32, 2, Math.min(180, a - 95)]]], [2, [['escritorio', (a - 120) / 2, 0, 0]]]],
+  bodega: (a, b) => [[0, [['estante', 0, 0, 0, a]]]],
+  garaje: (a, b) => b >= 445 && a >= 190 ? [[0, [['auto', (a - 180) / 2, Math.max(5, (b - 440) / 2), 0]]]] : [],
+  local: (a, b) => [[0, [['estante', 0, 0, 0, Math.min(400, a)], ['mostrador', 40, 130, 0, Math.min(300, a - 130)]]]],
+  porche: (a, b) => a >= 260 && b >= 80 ? [[0, [['hamaca', (a - 240) / 2, (b - 70) / 2, 0]]]] : [],
+  patio: (a, b) => { const m = Math.min(a, b); return m >= 260 ? [[0, [['arbol', 10, 10, 0]]]] : [[0, [['planta', 8, 8, 0], ['planta', a - 58, 8, 0]]]]; }
+};
+/* Muebles de un cuarto: los que puso la persona, o el arreglo típico que mejor esquiva puertas y ventanas. */
+function amuebla(r, V, gran) {
+  const { w: W, h: H } = V.int.get(r.id);
+  if (r.f) return r.f.p.map((p, i) => { const h = huella(p), x = p.x + h.w / 2 > r.f.w / 2 ? p.x + W - r.f.w : p.x, y = p.y + h.h / 2 > r.f.h / 2 ? p.y + H - r.f.h : p.y; return { ...p, i, x: topa(x, 0, Math.max(0, W - h.w)), y: topa(y, 0, Math.max(0, H - h.h)) }; });
+  const f = ARREGLOS[r.t]; if (!f) return [];
+  const Z = libres(r, V), abierto = Z.filter(z => z.k === 'a' && z.l > 150).map(z => z.lado); let g = null;
+  for (let q = 0; q < 4; q++) for (const [n0, L] of f(q % 2 ? H : W, q % 2 ? W : H, r, gran)) for (const e of [0, 1]) {
+    const a = q % 2 ? H : W, b = q % 2 ? W : H; let n = n0, sin = 0; const P = [];
+    for (const [k, x0, y0, r0, l, fo] of L) {
+      const m = MUEBLES[k], w = l || m.w, h = fo || m.h, [pw, ph] = r0 % 2 ? [h, w] : [w, h], u = e ? a - x0 - pw : x0, rr = (e && r0 % 2 ? 4 - r0 : r0) + q, [x, y] = q === 0 ? [u, y0] : q === 1 ? [b - y0 - ph, u] : q === 2 ? [a - u - pw, b - y0 - ph] : [y0, a - u - pw];
+      const p = { k, x: Math.round(x), y: Math.round(y), r: rr % 4 }; if (l) p.l = Math.round(l); if (fo) p.f = Math.round(fo); const t = huella(p); let mal = t.x < -2 || t.y < -2 || t.x + t.w > W + 2 || t.y + t.h > H + 2;
+      for (const z of Z) if (z.k === 'v' ? m.alto : z.k !== 'v') { const s = solape(t, z); if (s > 60) mal = true; }
+      if (m.p && abierto.includes(p.r)) mal = true;
+      if (mal) { sin++; n += /cama|ducha|inodoro|fregadero|estufa|sofa3|piedra/.test(k) ? 14 : k === 'meson' ? 2.5 : 6; continue; }
+      if (/cama|sofa/.test(k) && Z.some(z => z.k === 'v' && z.lado === p.r)) n += .8; if (k === 'fregadero' && Z.some(z => z.k === 'v' && z.lado === p.r && solape(t, z) > 200)) n -= 2;
+      P.push(p);
+    }
+    if (!g || n < g.n) g = { n, P };
+  }
+  const P = g ? g.P : [];
+  if (r.t === 'cocina') for (const z of Z) if (z.k === 'a' && z.l >= 190) {     // cocina abierta: barra hacia el comedor, dejando paso
+    const v = z.lado % 2, hondo = v ? W : H, l = Math.min(200, Math.round(z.l - 95)); if (hondo < 205) continue;
+    for (const s of [0, 1]) { const t = v ? { x: z.lado === 1 ? W - 50 : 0, y: s ? H - l : 0, w: 50, h: l } : { x: s ? W - l : 0, y: z.lado === 2 ? H - 50 : 0, w: l, h: 50 }, ancho = { x: t.x - (v ? 80 : 0), y: t.y - (v ? 0 : 80), w: t.w + (v ? 160 : 0), h: t.h + (v ? 0 : 160) }; if (P.some(p => solape(huella(p), ancho) > 50) || Z.some(q => q.k === 'p' && solape(q, t) > 0)) continue; P.push({ k: 'barra', x: t.x, y: t.y, r: (z.lado + 2) % 4, l }); break; }
+  }
+  return P;
+}
+/* Sitio para una pieza nueva: contra una pared libre, o al centro si no va pegada. */
+function ponMueble(r, V, P, k, l) {
+  const { w: W, h: H } = V.int.get(r.id), m = MUEBLES[k], Z = libres(r, V), O = P.map(huella); let g = null;
+  for (const lar of [...new Set([l || m.w, ...(m.l ? [m.w * .8, m.w * .65, m.l[0]].map(cinco) : [])])]) { for (let q = 0; q < 4; q++) {
+    const p = { k, x: 0, y: 0, r: q }; if (lar !== m.w) p.l = lar; const t = huella(p); if (t.w > W || t.h > H) continue;
+    const X = m.p ? (q === 1 ? [W - t.w] : q === 3 ? [0] : null) : null, Y = m.p ? (q === 0 ? [0] : q === 2 ? [H - t.h] : null) : null, paso = L => { const o = []; for (let i = 0; i < L; i += 10) o.push(i); o.push(L); return o; };
+    for (const x of X || paso(W - t.w)) for (const y of Y || paso(H - t.h)) { const u = { ...t, x, y }; if (O.some(o => solape(u, o) > 0) || Z.some(z => (z.k !== 'v' || m.alto) && solape(u, z) > 0)) continue; const n = m.p ? Math.min(...O.map(o => Math.abs(o.x + o.w / 2 - x - u.w / 2) + Math.abs(o.y + o.h / 2 - y - u.h / 2)), 400) / 100 + Math.min(x, y, W - x - u.w, H - y - u.h) / 100 : Math.hypot(x + u.w / 2 - W / 2, y + u.h / 2 - H / 2) / 60; if (!g || n < g.n) g = { n, p: { ...p, x, y } }; }
+  } if (g) break; }
+  return g && g.p;
+}
+/* Arrastrar una pieza: cerca de una pared se voltea sola para darle la espalda y se pega; no se monta sobre otras. */
+function mueveMueble(r, V, P, i, cx, cy, fijo) {
+  const { w: W, h: H } = V.int.get(r.id), p = { ...P[i] }, m = MUEBLES[p.k], fondo = p.f || m.h;
+  if (m.p && !fijo) { const d = [cy, W - cx, H - cy, cx], q = d.indexOf(Math.min(...d)); if (d[q] < fondo / 2 + 28 && (d[q] + 14 < d[p.r] || d[p.r] > fondo / 2 + 28)) p.r = q; }
+  const t = huella(p), O = P.filter((_, j) => j !== i).map(huella), can = [[cx - t.w / 2, W - t.w, 'x', 'w'], [cy - t.h / 2, H - t.h, 'y', 'h']].map(([v, L, a, s]) => { const o = new Map([[topa(Math.round(v), 0, Math.max(0, L)), 0], [0, 1], [Math.max(0, L), 1]]); for (const q of O) for (const c of [q[a] - t[s], q[a] + q[s], q[a], q[a] + q[s] - t[s]]) if (c >= 0 && c <= L) o.set(c, 1); return [...o].map(([c, k]) => [c, Math.abs(c - v), k]); });
+  let g = null; for (const [x, dx, ix] of can[0]) for (const [y, dy, iy] of can[1]) { const n = Math.hypot(dx, dy) - (ix && dx < 16 ? 12 : 0) - (iy && dy < 16 ? 12 : 0); if ((g && n >= g.n) || O.some(o => solape({ ...t, x, y }, o) > 1)) continue; g = { n, x, y }; }
+  return g ? { ...p, x: g.x, y: g.y } : P[i];
+}
+
+/* ---------- Columnas ---------- */
+/* NEC-SE-VIVIENDA (hasta dos pisos): luces de hasta 4 m para columnas de 20×20 (un piso) y 25×25 (dos pisos), con tope de 5 m. NEC-SE-HM: lado mínimo de 30 cm. */
+const LUZ = 400, TOPE = 500, minCol = np => np > 2 ? 30 : np > 1 ? 25 : 20;
+/* Pedazos de pared que quedan después de abrir los vanos que cumplen f. A y B: extremos ya rematados en la esquina. */
+function muros(S, V, f = () => true) {
+  const M = [], cruza = (e, c, q) => { let m = 0; for (const t of V.T) if (t.g && t.e !== e && t.c === q && t.a <= c && c <= t.b) m = Math.max(m, t.g); return m; };
+  for (const t of V.T) {
+    if (!t.g) continue; let u = t.a, ini = 1; const pon = (a, b, i, j) => { if (b - a > (i && j ? -1 : 8)) M.push({ e: t.e, c: t.c, a, b, g: t.g, x: t.f >= 0, A: a - (i ? (cruza(t.e, t.c, a) || t.g) / 2 : 0), B: b + (j ? (cruza(t.e, t.c, b) || t.g) / 2 : 0) }); };
+    for (const v of V.filter(v => v.e === t.e && v.c === t.c && v.b > t.a && v.a < t.b && f(v)).sort((p, q) => p.a - q.a)) { pon(u, Math.max(v.a, t.a), ini, 0); u = v.b; ini = 0; } pon(u, t.b, ini, 1);
+  }
+  return M;
+}
+/* Posición de la columna respecto a su pared. al: 0 centrada; 1 y -1 al ras de una cara, sobresaliendo a un lado; 2 y -2 pegada por fuera. */
+const desfase = (al, e, g, D = e ? CB : CA) => { return !al ? 0 : Math.sign(al) * (Math.abs(al) === 1 ? Math.max(0, D - g) : D + g) / 2; };
+/* Compara combinaciones de paredes como ejes, mirando todas las plantas. Gana la que alinea más pared, mantiene luces cortas y no deja columnas en medio de un ambiente.
+   Si la persona movió los ejes (S.e), se respetan y solo se vuelven a prender de su pared. */
+/* Cuartos que pierden la puerta o la ventana por culpa de las columnas: [{ k: planta, id, n: nombre, que }]. */
+const faltas = (D, V) => new Map(revisa(D, V).filter(a => a.k === 'luz' || a.k === 'acceso').sort((a, b) => a.k === 'acceso' ? 1 : -1).map(a => [a.id, a.k === 'luz' ? 'ventana' : 'puerta']));
+function tapadas(S, G) {
+  return !G ? [] : plantas(S).flatMap((c, k) => { const D = enPlanta(S, k); if (!c.length) return []; const A = faltas(D, vanos(D)), N = nombres(D); return [...faltas(D, vanos(D, G.K))].filter(([id, q]) => A.get(id) !== q).map(([id, que]) => ({ k, id, que, n: N[id].n })); });
+}
+const cierra = (D, V) => suma([...faltas(D, V).values()], q => q === 'puerta' ? 1 : .4) + (!D.k && !V.some(v => v.ingreso) ? 1 : 0);
+function columnas(S) {
+  const z0 = zona(enPlanta(S, 0)), niv = plantas(S).map((c, k) => { const D = enPlanta(S, k); return { C: c.filter(r => !TIPOS[r.t].cielo), M: c.length ? muros(D, vanos(D), v => v.k === 'a') : [] }; }), C = niv[0].C; if (!C.length) return null; usa(S);
+  const F = marco(C), INI = [F.x, F.y], FIN = [F.x + F.w, F.y + F.h], peso = [new Map(), new Map()], gros = [new Map(), new Map()];
+  niv.forEach(({ M }, k) => { for (const m of M) if (m.c > INI[m.e] - 1 && m.c < FIN[m.e] + 1) { peso[m.e].set(m.c, (peso[m.e].get(m.c) || 0) + (m.b - m.a) * (k ? .7 : 1)); gros[m.e].set(m.c, Math.max(gros[m.e].get(m.c) || 0, m.g)); } });
+  const grueso = (e, w) => gros[e].get(w) || ME, eje = (e, w, al) => ({ w, al, c: w + desfase(al, e, grueso(e, w)) }), orla = (e, w) => w === INI[e] ? 1 : w === FIN[e] ? -1 : 0;   // en el contorno crece hacia adentro
+  const cuesta = s => 1.8 + (s < 250 ? (250 - s) / 22 : 0) + (s < 180 ? (180 - s) / 5 : 0) + (s > LUZ ? (s - LUZ) / 16 : 0) + (s > TOPE ? 20 + (s - TOPE) / 5 : 0);
+  function ejes(e) {                                           // las ocho mejores listas de ejes en esa dirección
+    const ini = INI[e], fin = FIN[e]; let L = [...peso[e]].filter(([c, l]) => c > ini && c < fin && l > 60).map(([c, l]) => ({ c, l })); if (L.length > 11) L = L.sort((a, b) => b.l - a.l).slice(0, 11);
+    L.sort((a, b) => a.c - b.c); const N = []; [{ c: ini }, ...L, { c: fin }].forEach((p, i, T) => { if (i && i < T.length - 1) N.push(p); const d = i + 1 < T.length ? T[i + 1].c - p.c : 0; if (d > TOPE) for (let k = Math.ceil(d / 430), j = 1; j < k; j++) N.push({ c: cinco(p.c + d * j / k), l: 0 }); });
+    const n = Math.min(N.length, 13), o = []; for (let b = 0; b < 1 << n; b++) { let k = 0, u = ini; for (let i = 0; i < n; i++) if (b >> i & 1) { k += cuesta(N[i].c - u); u = N[i].c; } else k += N[i].l / 105; k += cuesta(fin - u); if (o.length < 8 || k < o[7].k) { o.push({ k, b }); o.sort((p, q) => p.k - q.k); o.length = Math.min(8, o.length); } }
+    return o.map(({ k, b }) => ({ k, L: [ini, ...N.slice(0, n).filter((_, i) => b >> i & 1).map(p => p.c), fin].map(w => eje(e, w, orla(e, w))) }));
+  }
+  const cub = (k, x, y) => niv[k].C.some(r => x > r.x && x < r.x + r.w && y > r.y && y < r.y + r.h), cuartos = (k, x, y) => [[-4, -4], [4, -4], [-4, 4], [4, 4]].filter(([a, b]) => cub(k, x + a, y + b)).length;
+  const enMuro = (k, x, y, a, b) => niv[k].M.some(m => m.e ? Math.abs(m.c - y) < (b + m.g) / 2 - .5 && x + a / 2 > m.a + 1 && x - a / 2 < m.b - 1 : Math.abs(m.c - x) < (a + m.g) / 2 - .5 && y + b / 2 > m.a + 1 && y - b / 2 < m.b - 1), ya = new Map();
+  function nudo(X, Y, a = CA, b = CB) {                        // q: cuadrantes con casa en planta baja; s: plantas donde queda suelta en medio de un ambiente
+    const c = [X.w, X.c, Y.w, Y.c, a, b].join(); if (!ya.has(c)) { const q = cuartos(0, X.w, Y.w); let s = 0, s0 = 0; if (q) { if (q !== 1 && q !== 3 && !enMuro(0, X.c, Y.c, a, b)) s0 = 1; for (let k = 1; k < niv.length; k++) if (cuartos(k, X.w, Y.w) === 4 && !enMuro(k, X.c, Y.c, a, b)) s++; } ya.set(c, { q, s, s0 }); } return ya.get(c);
+  }
+  function arma(X, Y, Q = {}) {
+    const K = [], vacios = []; Y.forEach((y, j) => X.forEach((x, i) => { const f = Q[i + ',' + j], [a, b] = Array.isArray(f) ? f : [CA, CB], n = nudo(x, y, a, b); if (n.q) K.push({ i, j, x: x.al ? x.w + desfase(x.al, 0, grueso(0, x.w), a) : x.c, y: y.al ? y.w + desfase(y.al, 1, grueso(1, y.w), b) : y.c, a, b, f, ...n }); }));
+    const vec = (k, e) => { const [p, o] = e ? ['y', 'j', 'i'] : ['x', 'i', 'j'], fijo = e ? 'i' : 'j'; let a = -Infinity, b = Infinity; for (const n of K) if (n !== k && !n.no && n[fijo] === k[fijo]) { if (n[o] < k[o]) a = Math.max(a, n[p]); else b = Math.min(b, n[p]); } return b - a; };
+    let quita = 0; for (const k of K) if (k.f === 0) k.no = 3; else if (k.f == null && (k.s || k.s0) && (k.s0 || k.q === 4)) { const h = vec(k, 0), v = vec(k, 1); if (Math.min(h, v) <= TOPE) { k.no = h <= v ? 1 : 2; quita++; } }   // 1: ahí pasa una viga horizontal, 2: una vertical
+    let luz = 0; for (const e of [0, 1]) { const [p, fijo] = e ? ['y', 'i'] : ['x', 'j'], otros = e ? X : Y; otros.forEach((o, n) => { const L = K.filter(k => k[fijo] === n && (!k.no || k.no === (e ? 1 : 2))).map(k => k[p]).sort((a, b) => a - b); for (let i = 0; i + 1 < L.length; i++) { const m = (L[i] + L[i + 1]) / 2; if ([-4, 4].some(d => e ? cub(0, o.w + d, m) : cub(0, m, o.w + d))) luz = Math.max(luz, L[i + 1] - L[i]); } }); }
+    const V = K.filter(k => !k.no); for (const k of K) if (k.no) vacios.push(k); const s0 = V.filter(k => k.s0).length, s = suma(V, k => k.s); return { X, Y, K: V, vacios, luz, sueltas: s0 + s, n: 6 * s0 + 3.5 * s + .8 * quita + .22 * V.length + (luz > TOPE ? 14 : 0) };
+  }
+  /* Cuántos cuartos se quedan sin puerta (o sin ventana) por culpa de las columnas. */
+  const pisos = niv.map((_, k) => { const D = enPlanta(S, k), V = vanos(D); return { D, a: cierra(D, V) }; }), tapa = G => suma(pisos, ({ D, a }) => D.c.length ? Math.max(0, cierra(D, vanos(D, G.K)) - a) : 0);
+  let g = null;
+  if (S.e) {
+    const prende = e => (e ? S.e.Y : S.e.X).map(o => { if (o.al == null) return { c: o.c, w: o.c, al: null }; let m = null; for (const c of [...peso[e].keys(), INI[e], FIN[e]]) if (Math.abs(c - o.w) <= 60 && (m == null || Math.abs(c - o.w) < Math.abs(m - o.w))) m = c; return m == null ? { c: o.c, w: o.c, al: null } : eje(e, m, o.al); }).sort((a, b) => a.c - b.c);
+    g = arma(prende(0), prende(1), S.e.q); g.manual = 1;
+  } else {
+    const EX = ejes(0), EY = ejes(1), L = []; for (const x of EX) for (const y of EY) { if (L.length > 7 && x.k + y.k >= L[7].n) continue; const G = arma(x.L, y.L); G.n += x.k + y.k; L.push(G); L.sort((a, b) => a.n - b.n); L.length = Math.min(8, L.length); }
+    for (const G of L) { if (g && G.n >= g.n) break; G.tapa = tapa(G); G.n += 9 * G.tapa; if (!g || G.n < g.n) g = G; if (!G.tapa) break; }
+    for (let v = 0; v < 2 && g.tapa; v++) for (const e of [0, 1]) for (let i = 1; i < (e ? g.Y : g.X).length - 1 && g.tapa; i++) for (const al of [1, -1]) {   // arrimar un eje al costado de la pared libera la puerta
+      const o = (e ? g.Y : g.X)[i]; if (o.al === al) continue; const M = (e ? g.Y : g.X).map((q, j) => j === i ? eje(e, o.w, al) : q), G = arma(e ? g.X : M, e ? M : g.Y); G.tapa = tapa(G); if (G.tapa < g.tapa && G.sueltas <= g.sueltas) { G.n = g.n; g = G; }
+    }
+  }
+  g.lin = [0, 1].flatMap(e => [...peso[e]].filter(([, l]) => l >= 90).map(([c, l]) => { const L = e ? g.Y : g.X, d = L.reduce((m, v) => Math.abs(v.w - c) < Math.abs(m) ? v.w - c : m, 1e9); return { e, c, l, d, ok: Math.abs(d) < 3 }; }));
+  g.paredes = [0, 1].map(e => [...new Set([...peso[e].keys(), INI[e], FIN[e]])].map(w => ({ w, g: grueso(e, w) }))); g.lim = [[0, z0.W], [0, z0.H]]; g.fuera = marco(niv.flatMap(q => q.C)); return g;
+}
+const suyos = (S, G) => S.e || { X: G.X.map(({ c, w, al }) => ({ c, w, al })), Y: G.Y.map(({ c, w, al }) => ({ c, w, al })), q: {} };   // pasa los ejes automáticos a manos de la persona
+/* Arrastrar un eje: cerca de una pared se ajusta al centro o a sus caras; lejos, queda libre cada 5 cm. Nunca sale de la zona edificable. */
+function mueveEje(S, G, e, i, v, al, u = 0) {                  // u: cm por píxel, para que el imán se sienta igual con el dedo
+  usa(S); const E = suyos(S, G), k = e ? 'Y' : 'X', L = (e ? G.Y : G.X).map(({ c, w, al }) => ({ c, w, al })), D = e ? CB : CA, [a, b] = G.lim[e], m = ME / 2 - D / 2; v = topa(v, i ? L[i - 1].c + 50 : a - m, i < L.length - 1 ? L[i + 1].c - 50 : b + m);
+  const [i0, i1, i2] = [Math.max(8, 5 * u), Math.max(19, 12 * u), Math.max(34, 20 * u)]; let p = null; for (const q of G.paredes[e]) { const d = v - q.w; if (Math.abs(d) <= i2 && (!p || Math.abs(d) < Math.abs(p.d))) p = { ...q, d }; }
+  if (p) { let o = al ?? (Math.abs(p.d) <= i0 ? 0 : Math.sign(p.d) * (Math.abs(p.d) <= i1 ? 1 : 2)); if (p.w <= a + .1) o = Math.max(1, o); if (p.w >= b - .1) o = Math.min(-1, o); L[i] = { w: p.w, al: o, c: p.w + desfase(o, e, p.g) }; } else { const c = topa(cinco(v), a - m, b + m); L[i] = { w: c, c, al: null }; }
+  return { ...S, e: { ...E, [k]: L } };
+}
+const correQ = (q, e, i, d) => Object.fromEntries(Object.entries(q).flatMap(([k, v]) => { const n = k.split(',').map(Number); if (d < 0 && n[e] === i) return []; if (n[e] >= i) n[e] += d; return [[n.join(), v]]; }));   // los cambios por columna siguen a su eje
+function agregaEje(S, G, e) {                                  // en la luz más larga, sobre la pared más cercana al medio
+  usa(S); const E = suyos(S, G), k = e ? 'Y' : 'X', L = (e ? G.Y : G.X).map(({ c, w, al }) => ({ c, w, al })); let i = 1; for (let j = 1; j < L.length; j++) if (L[j].c - L[j - 1].c > L[i].c - L[i - 1].c) i = j; const m = (L[i].c + L[i - 1].c) / 2; if (L[i].c - L[i - 1].c < 110) return null;
+  const p = G.paredes[e].filter(q => q.w > L[i - 1].c + 50 && q.w < L[i].c - 50).sort((a, b) => Math.abs(a.w - m) - Math.abs(b.w - m))[0]; L.splice(i, 0, p ? { w: p.w, al: 0, c: p.w } : { w: cinco(m), c: cinco(m), al: null }); return { S: { ...S, e: { ...E, [k]: L, q: correQ(E.q, e, i, 1) } }, i };
+}
+function quitaEje(S, G, e, i) { const E = suyos(S, G), k = e ? 'Y' : 'X', L = (e ? G.Y : G.X).map(({ c, w, al }) => ({ c, w, al })); if (L.length < 3) return null; L.splice(i, 1); return { ...S, e: { ...E, [k]: L, q: correQ(E.q, e, i, -1) } }; }
+const ponNodo = (S, G, i, j, v) => { const E = suyos(S, G), q = { ...E.q }; if (v === undefined) delete q[i + ',' + j]; else q[i + ',' + j] = v; return { ...S, e: { ...E, X: G.X.map(({ c, w, al }) => ({ c, w, al })), Y: G.Y.map(({ c, w, al }) => ({ c, w, al })), q } }; };   // 0 la quita, 1 la obliga, [a, b] le da otro tamaño
+/* Mueve hasta 45 cm las paredes que casi caen en un eje, en todas las plantas a la vez, si ningún cuarto queda bajo su mínimo. */
+function alinea(S, G = columnas(S)) {
+  let N = S; if (!G) return S;
+  for (const l of G.lin.filter(l => !l.ok && Math.abs(l.d) <= 45).sort((a, b) => Math.abs(a.d) - Math.abs(b.d))) {
+    const [p, s] = EJE[l.e], c = l.c + l.d, A = plantas(N), P = A.map(C => C.map(q => q[p] === l.c ? { ...q, [p]: c, [s]: q[s] - l.d } : q[p] + q[s] === l.c ? { ...q, [s]: q[s] + l.d } : q));
+    if (P.every((C, k) => { const z = zona({ ...N, pl: P, k, c: C }); return C.every((q, i) => dentro(q, z) && q[s] - MURO >= Math.min(q.t === 'escalera' ? 9999 : TIPOS[q.t].min, A[k][i][s] - MURO)) && !C.some((q, i) => C.some((u, j) => j > i && choca(q, u))); })) N = { ...N, pl: P, c: P[N.k] };
+  }
+  return N;
+}
+
+/* ---------- Dibujo ---------- */
+/* Devuelve pedazos de SVG en centímetros. u: cuántos cm mide un píxel, para que letras y cotas se lean igual a cualquier escala. */
+const n1 = v => +v.toFixed(1), esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+const letra = (x, y, t, px, u, c, x2 = '') => `<text class="${c}" x="${n1(x)}" y="${n1(y)}" font-size="${n1(px * u)}"${x2}>${t}</text>`;
+function pintaLote(S, u, sinCotas) {
+  const { a, b, l } = S, r = { i: l.i.r, d: l.d.r, p: l.p.r, f: l.f.r }, x0 = r.i, y0 = r.p, x1 = a - r.d, y1 = b - r.f, G = 27 * u; let o = `<rect class="lote" width="${a}" height="${b}"/>`;
+  if (x1 > x0 && y1 > y0) o += `<path class="retiro" fill-rule="evenodd" d="M0 0H${a}V${b}H0zM${x0} ${y0}V${y1}H${x1}V${y0}z"/><path class="limite" d="M${x0} ${y0}H${x1}V${y1}H${x0}z"/>`;
+  const L = { f: [0, b, a, b], p: [0, 0, a, 0], i: [0, 0, 0, b], d: [a, 0, a, b] };
+  for (const k in L) {
+    const [p, q, s, t] = L[k], v = l[k].t, h = k === 'f' || k === 'p', m = k === 'f' || k === 'd' ? 1 : -1; o += `<path class="lindero ${v === 'v' ? 'da' : r[k] ? '' : 'junto'}" d="M${p} ${q}L${s} ${t}"/>`;
+    if (v === 'v') { const e = 5 * u, x = h ? -2e4 : m > 0 ? a + e : -e - G, y = h ? (m > 0 ? b + e : -e - G) : -2e4, w = h ? 5e4 : G, g = h ? G : 5e4, cx = h ? a / 2 : x + G / 2, cy = h ? y + G / 2 : b / 2; o += `<rect class="via" x="${n1(x)}" y="${n1(y)}" width="${n1(w)}" height="${n1(g)}"/><path class="raya" stroke-dasharray="${n1(12 * u)} ${n1(9 * u)}" d="M${n1(h ? -2e4 : cx)} ${n1(h ? cy : -2e4)}${h ? 'H' : 'V'}3e4"/>` + letra(cx, cy, 'Vía', 13, u, 'tvia', h ? ` dy=".36em"` : ` dy=".36em" transform="rotate(-90 ${n1(cx)} ${n1(cy)})"`); }
+    if (r[k] && !sinCotas) { const c = h ? [a * .5, m > 0 ? b - r.f / 2 : r.p / 2] : [m > 0 ? a - r.d / 2 : r.i / 2, b * .5], d = r[k] / u; if (d > 15) o += `<path class="cotar" d="${h ? `M${n1(c[0] + 34 * u)} ${n1(c[1] - r[k] / 2)}v${r[k]}` : `M${n1(c[0] - r[k] / 2)} ${n1(c[1] + 15 * u)}h${r[k]}`}"/>` + letra(c[0], c[1], metros(r[k]) + ' m', 12.5, u, 'tret', ` dy=".36em"${!h && d < 46 ? ` transform="rotate(-90 ${n1(c[0])} ${n1(c[1])})"` : ''}`); }
+  }
+  return o;
+}
+function pintaCotas(S, u) {                                    // frente y fondo por fuera del lote
+  const { a, b, l } = S, y = b + (l.f.t === 'v' ? 45 : 14) * u, x = l.i.t === 'v' ? a + (l.d.t === 'v' ? 45 : 14) * u : -14 * u, t = 4 * u;
+  return `<path class="cota" d="M0 ${n1(y)}H${a}M0 ${n1(y - t)}v${n1(2 * t)}M${a} ${n1(y - t)}v${n1(2 * t)}M${n1(x)} 0V${b}M${n1(x - t)} 0h${n1(2 * t)}M${n1(x - t)} ${b}h${n1(2 * t)}"/>` + letra(a / 2, y, metros(a) + ' m', 14, u, 'tcota', ' dy=".36em"') + letra(x, b / 2, metros(b) + ' m', 14, u, 'tcota', ` dy=".36em" transform="rotate(-90 ${n1(x)} ${n1(b / 2)})"`);
+}
+/* En las plantas altas: la de abajo en tenue y hasta dónde puede volar esta. */
+function pintaAbajo(S) {
+  if (!S.k || !(S.pl[0] || []).length) return ''; const z = zona(S), T = tramos(S.pl[S.k - 1] || []), F = marco(S.pl[0]); let d = ''; for (const t of T) d += t.e ? `M${t.a} ${t.c}H${t.b}` : `M${t.c} ${t.a}V${t.b}`;
+  return `<rect class="volado" x="${z.X0 - ME / 2}" y="${z.Y0 - ME / 2}" width="${z.X1 - z.X0 + ME}" height="${z.Y1 - z.Y0 + ME}"/>${F ? `<rect class="base" x="${F.x - ME / 2}" y="${F.y - ME / 2}" width="${F.w + ME}" height="${F.h + ME}"/>` : ''}<path class="abajo" d="${d}"/>`;
+}
+const giro = (p, X, Y) => { const m = MUEBLES[p.k], w = p.l || m.w, h = p.f || m.h, x = X + p.x, y = Y + p.y; return [`translate(${x} ${y})`, `translate(${x + h} ${y})rotate(90)`, `translate(${x + w} ${y + h})rotate(180)`, `translate(${x} ${y + w})rotate(270)`][p.r]; };
+const pieza = (p, X = 0, Y = 0, x = '') => { const m = MUEBLES[p.k]; return `<path class="mu"${x} transform="${giro(p, X, Y)}" d="${m.d(p.l || m.w, p.f || m.h)}"/>`; };
+function rotulo(r, N, P, u, V, tapado) {                               // nombre y medidas donde menos estorben muebles y puertas
+  const I = V.int.get(r.id), W = I.w / u, H = I.h / u, cx = I.x + I.w / 2, cy = I.y + I.h / 2, ancho = (t, f) => t.length * f * .6; let gira = false, f = 13, t = N.n;
+  const cabeEn = w => { for (const [a, b] of [[N.n, 13.5], [N.n, 12], [N.s, 12.5], [N.s, 11]]) if (ancho(a, b) < w - 5) { t = a; f = b; return true; } };
+  if (!cabeEn(W)) { if (H > W && cabeEn(H)) gira = true; else return ''; } const med = `${metros(I.w)} × ${metros(I.h)}`, L = gira ? H : W, A = gira ? W : H; if (A < 14) return '';
+  const dos = L > ancho(med, 11.5) * .95 && A > 34, h = (dos ? 31 : 16) * u, w = Math.max(ancho(t, f), dos ? ancho(med, 11.5) : 0) * u, O = P.map(p => { const q = huella(p); return { x: I.x + q.x, y: I.y + q.y, w: q.w, h: q.h }; }).concat(V.filter(v => v.k === 'p' && (v.bajo ? r.id === -1 : v.n[v.hacia] === r.id)).map(barre)); let g = null;
+  if (!gira) for (const fy of [0, -.26, .26, -.4, .4]) for (const fx of [0, -.22, .22]) { const x = topa(cx + fx * I.w, I.x + w / 2 + 3 * u, I.x + I.w - w / 2 - 3 * u), y = topa(cy + fy * I.h, I.y + h / 2 + 3 * u, I.y + I.h - h / 2 - 3 * u), c = { x: x - w / 2, y: y - h / 2, w, h }, n = suma(O, o => solape(c, o)) / (w * h) + (tapado ? solape(c, tapado) / (w * h) * 6 : 0) + (Math.abs(fx) + Math.abs(fy)) * .35; if (!g || n < g.n) g = { n, x, y }; }
+  const x = g ? g.x : cx, y = g ? g.y : cy; return `<g class="rot"${gira ? ` transform="rotate(-90 ${n1(x)} ${n1(y)})"` : ''}>` + letra(x, y, esc(t), f, u, 'tn', ` dy="${dos ? '-.12em' : '.36em'}"`) + (dos ? letra(x, y, med, 11.5, u, 'tm', ' dy="1.15em"') : '') + '</g>';
+}
+/* Escalones, descansos y flecha de recorrido. En la primera planta se corta a media altura, como en un plano. */
+function pintaEscalera(E, S, u, B) {                        // B: lo que hay debajo; ahí no se dibuja el tramo de arriba
+  const sube = S.k < S.np - 1 || S.np === 1; let lleno = '', corte = '', n = 0; const mitad = E.N * .55, q = S.k === 0;
+  E.T.forEach((t, i) => { if (B && i === E.T.length - 1) return; for (let j = 0; j <= t.n; j++) { const k = i === 0 || E.T.length === 1 ? j : i === 2 || E.T.length === 2 ? t.n - j : t.n - j, d = t.e ? `M${n1(t.x)} ${n1(t.y + t.b * (t.n ? j / t.n : 0))}h${n1(t.a)}` : `M${n1(t.x + t.a * (t.n ? j / t.n : 0))} ${n1(t.y)}v${n1(t.b)}`; if (q && n + k > mitad) corte += d; else lleno += d; } const b = `M${n1(t.x)} ${n1(t.y)}${t.e ? `v${n1(t.b)}m${n1(t.a)} 0v${n1(-t.b)}` : `h${n1(t.a)}m0 ${n1(t.b)}h${n1(-t.a)}`}`; if (q && n > mitad) corte += b; else lleno += b; n += t.n + 1; });
+  const D = E.D.filter((_, i) => !(B && ES.t === 'C' && i === 1 && B.largo > E.T[2].n * ES.hu + 40)).map(([x, y, a, b]) => B_(n1(x), n1(y), n1(a), n1(b))).join(''), R = B ? (ES.t === 'R' ? [E.ruta[0], [E.D[0][0] + E.D[0][2] / 2, E.ruta[1][1]]] : E.ruta.slice(0, ES.t === 'L' ? 2 : ES.t === 'C' && B.largo > E.T[2].n * ES.hu + 40 ? 2 : 3)) : sube ? E.ruta : [...E.ruta].reverse(), f = R[R.length - 1], p = R[R.length - 2], an = Math.atan2(f[1] - p[1], f[0] - p[0]), c = Math.min(16, 9 * u + 6), pt = a => `${n1(f[0] - c * Math.cos(an + a))} ${n1(f[1] - c * Math.sin(an + a))}`;
+  return `<g transform="${E.m}"><path class="mu" d="${lleno}${D}"/>${corte ? `<path class="mu corte" d="${corte}"/>` : ''}<path class="sube" d="M${R.map(v => v.map(n1).join(' ')).join('L')}M${pt(.45)}L${f.map(n1).join(' ')}L${pt(-.45)}"/><circle class="arranca" cx="${n1(R[0][0])}" cy="${n1(R[0][1])}" r="${n1(3.4 * u)}"/></g>`;
+}
+function pintaCuarto(r, N, V, u, gran, o = {}) {
+  const T = TIPOS[r.t], I = V.int.get(r.id), P = o.sinMuebles ? [] : amuebla(r, V, gran), E = r.t === 'escalera' && !o.sinMuebles && V.esc.get(r.id), B = E && V.bajo;
+  return `<g class="cuarto${T.abierto ? ' ab' : ''}${o.clase ? ' ' + o.clase : ''}" data-id="${r.id}"${o.attr || ''}><rect class="piso" x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}"/>${E ? pintaEscalera(E, o.S || { k: 0, np: 1 }, u, B) : ''}${B ? `<rect class="piso" x="${n1(B.r.x)}" y="${n1(B.r.y)}" width="${n1(B.r.w)}" height="${n1(B.r.h)}"/><g class="mus">${B.P.map(p => pieza(p, B.r.x, B.r.y)).join('')}</g>${o.sinRotulo ? '' : rotulo(B.r, { n: TIPOS[B.r.t].s || TIPOS[B.r.t].n, s: TIPOS[B.r.t].s || TIPOS[B.r.t].n }, B.P, u, V)}` : ''}<g class="mus">${P.map(p => pieza(p, I.x, I.y)).join('')}</g>${o.sinRotulo || N[r.id].mudo ? '' : rotulo(r, N[r.id], P, u, V, B && B.r)}</g>`;
+}
+function pintaMuros(S, V) {
+  usa(S); let x = '', i = ''; for (const w of muros(S, V)) { const d = w.e ? `M${n1(w.A)} ${w.c}H${n1(w.B)}` : `M${w.c} ${n1(w.A)}V${n1(w.B)}`; if (w.x) x += d; else i += d; }
+  let o = `<path class="mi" style="stroke-width:${MI}" d="${i}"/><path class="me" style="stroke-width:${ME}" d="${x}"/>`, ve = '', ho = '', ar = '', go = '', en = '', co = '';
+  for (const v of V) {
+    const l = v.b - v.a, m = v.w / 2; if (v.k === 'v') ve += v.e ? `M${v.a} ${v.c - m}h${l}v${v.w}h${-l}zM${v.a} ${v.c}h${l}` : `M${v.c - m} ${v.a}v${l}h${v.w}v${-l}zM${v.c} ${v.a}v${l}`;
+    else if (v.k === 'p') { const d = v.hacia ? 1 : -1, h = v.g ? v.b : v.a, q = v.g ? v.a : v.b; if (v.e) { ho += `M${h} ${v.c}v${d * l}`; ar += `M${h} ${v.c + d * l}A${l} ${l} 0 0 ${(v.g ? 0 : 1) ^ (d > 0 ? 1 : 0)} ${q} ${v.c}`; } else { ho += `M${v.c} ${h}h${d * l}`; ar += `M${v.c + d * l} ${h}A${l} ${l} 0 0 ${(v.g ? 1 : 0) ^ (d > 0 ? 1 : 0)} ${v.c} ${q}`; }
+      if (v.ingreso) { const c = (v.a + v.b) / 2, s = v.f ? 1 : -1; en += v.e ? `M${c - 16} ${v.c + s * 46}h32l-16 ${-s * 26}z` : `M${v.c + s * 46} ${c - 16}v32l${-s * 26} -16z`; } }
+    else if (v.k === 'g') go += v.e ? `M${v.a} ${v.c - 5}h${l}M${v.a} ${v.c + 5}h${l}` : `M${v.c - 5} ${v.a}v${l}M${v.c + 5} ${v.a}v${l}`;
+    else if (v.k === 'c') { const h = l * .54; co += v.e ? `M${v.a} ${v.c - 4}h${n1(h)}M${v.b} ${v.c + 4}h${n1(-h)}` : `M${v.c - 4} ${v.a}v${n1(h)}M${v.c + 4} ${v.b}v${n1(-h)}`; }
+  }
+  if (V.bajo) { const q = V.bajo.puerta; let d = ''; for (const [a, b, c, e] of V.bajo.muros) { const h = Math.abs(b - e) < .5, pasa = q && q.lado === 4 && (h ? q.e && Math.abs(q.c - b) < 1 : !q.e && Math.abs(q.c - a) < 1); if (!pasa) d += `M${n1(a)} ${n1(b)}L${n1(c)} ${n1(e)}`; else { const [p, s] = h ? [Math.min(a, c), Math.max(a, c)] : [Math.min(b, e), Math.max(b, e)]; d += h ? `M${n1(p)} ${n1(b)}H${n1(q.a)}M${n1(q.b)} ${n1(b)}H${n1(s)}` : `M${n1(a)} ${n1(p)}V${n1(q.a)}M${n1(a)} ${n1(q.b)}V${n1(s)}`; } } o += `<path class="mi" style="stroke-width:${TABIQUE}" d="${d}"/>`; }
+  let llega = ''; if (S.k) for (const E of V.esc.values()) { const [x, y] = E.ruta[E.ruta.length - 1], a = { R: 0, L: -90, U: 180, C: 180 }[ES.t]; llega += `<path class="entra" transform="${E.m}translate(${n1(a === 0 ? E.L : a === 180 ? 0 : x)} ${n1(a === -90 ? 0 : y)})rotate(${a})" d="M${ME / 2 + 14} -14v28l24 -14z"/>`; }   // por donde se llega al subir
+  return o + llega + `<path class="ven" d="${ve}"/><path class="arco" d="${ar}"/><path class="hoja" d="${ho}${co}"/><path class="porton" d="${go}"/><path class="entra" d="${en}"/>`;
+}
+const LETRAS = i => i < 26 ? String.fromCharCode(65 + i) : 'A' + String.fromCharCode(39 + i);
+function pintaEjes(G, u, o = {}) {                             // o.edita: con zonas para arrastrar y tocar; o.solo: solo columnas; o.sel: { e, i } eje o { i, j } columna
+  const { X, Y, K, fuera: Q } = G, x0 = Math.min(X[0].c, Q.x, ...K.map(k => k.x)), y1 = Math.max(Y[Y.length - 1].c, Q.y + Q.h, ...K.map(k => k.y)), uy = Y[0].c, ux = X[X.length - 1].c, y = y1 + 42 * u, x = x0 - 42 * u, R = 11.5 * u, es = (e, i) => o.sel && o.sel.e === e && o.sel.i === i && o.sel.j == null; let l = '', t = '', b = '', z = '';
+  const globo = (e, i, cx, cy, n) => `<circle class="glo${es(e, i) ? ' sel' : ''}" cx="${n1(cx)}" cy="${n1(cy)}" r="${n1(es(e, i) ? R * 1.25 : R)}"/>` + letra(cx, cy, n, 13, u, `tglo${es(e, i) ? ' sel' : ''}`, ' dy=".36em"'), pulsa = (e, i, n, d) => `<path class="toca ${e ? 'h' : 'v'}" data-eje="${e},${i}" tabindex="0" role="button" aria-label="Eje ${n}" d="${d}"/>`;
+  if (o.solo) return K.map((k, i) => `<rect class="col" style="--i:${i}" x="${n1(k.x - k.a / 2)}" y="${n1(k.y - k.b / 2)}" width="${k.a}" height="${k.b}"/>`).join('');
+  X.forEach(({ c }, i) => { l += `<path class="eje${es(0, i) ? ' sel' : ''}" d="M${n1(c)} ${n1(uy - 18 * u)}V${n1(y - R)}"/>`; b += globo(0, i, c, y, LETRAS(i)); if (i && (c - X[i - 1].c) / u > 56) t += letra((c + X[i - 1].c) / 2, y, metros(c - X[i - 1].c), 11.5, u, 'teje', ' dy=".36em"'); if (o.edita) z += pulsa(0, i, LETRAS(i), `M${n1(c)} ${n1(uy - 18 * u)}V${n1(y + R)}`); });
+  Y.forEach(({ c }, i) => { l += `<path class="eje${es(1, i) ? ' sel' : ''}" d="M${n1(x + R)} ${n1(c)}H${n1(ux + 18 * u)}"/>`; b += globo(1, i, x, c, i + 1); if (i && (c - Y[i - 1].c) / u > 56) { const m = (c + Y[i - 1].c) / 2; t += letra(x, m, metros(c - Y[i - 1].c), 11.5, u, 'teje', ` dy=".36em" transform="rotate(-90 ${n1(x)} ${n1(m)})"`); } if (o.edita) z += pulsa(1, i, i + 1, `M${n1(x - R)} ${n1(c)}H${n1(ux + 18 * u)}`); });
+  const caja = (k, c, x = '') => `<rect class="${c}${o.sel && o.sel.j === k.j && o.sel.i === k.i ? ' sel' : ''}"${x} x="${n1(k.x - k.a / 2)}" y="${n1(k.y - k.b / 2)}" width="${k.a}" height="${k.b}"/>`, m = 30 * u, toca = (k, v) => `<rect class="toca c" data-nudo="${k.i},${k.j}" tabindex="0" role="button" aria-label="${v ? 'Cruce sin columna' : 'Columna'} ${LETRAS(k.i)}${k.j + 1}" x="${n1(k.x - Math.max(m, k.a) / 2)}" y="${n1(k.y - Math.max(m, k.b) / 2)}" width="${n1(Math.max(m, k.a))}" height="${n1(Math.max(m, k.b))}"/>`;
+  return `<g class="lineas" style="stroke-dasharray:13 4 2 4">${l}</g>${b}${t}${o.edita ? G.vacios.map(k => caja(k, 'hueco')).join('') : ''}${K.map((k, i) => caja(k, 'col', ` style="--i:${i}"`)).join('')}${z}${o.edita ? G.vacios.map(k => toca(k, 1)).join('') + K.map(k => toca(k)).join('') : ''}`;
+}
+
+/* ---------- Resumen y enlace ---------- */
+function resumen(S) {
+  usa(S); const P = plantas(S), n = cuenta(P.flat()); if (n.escalera) n.escalera = 1; if (S.np > 1 && S.es.b) { const k = S.es.b === 1 ? 'medio' : 'bodega'; n[k] = (n[k] || 0) + 1; } const areas = P.map(c => { const C = c.filter(r => !TIPOS[r.t].abierto), T = tramos(C); let p = 0; for (const t of T) if (t.n[0] == null || t.n[1] == null) p += t.b - t.a; return (suma(C, r => r.w * r.h) + p * ME / 2) / 1e4; });
+  return { n, areas, area: suma(areas, v => v), pisos: S.np };
+}
+const plural = (k, n) => { const t = TIPOS[k].n.toLowerCase(); return n === 1 ? t : `${n} ${{ bano: 'baños', medio: 'medios baños', salacomedor: 'salas comedor', local: 'locales comerciales', comedor: 'comedores', estar: 'salas de estar' }[k] || (/[aeiou]$/.test(t) ? t + 's' : t + 'es')}`; };
+const lista_ = S => { const { n } = resumen(S), L = Object.keys(TIPOS).filter(k => n[k] && !/pasillo|escalera/.test(k)).map(k => k === 'dormitorio' || k === 'bano' ? (n[k] === 1 ? '1 ' : '') + plural(k, n[k]) : plural(k, n[k])); return L.length < 2 ? L.join('') : L.slice(0, -1).join(', ') + ' y ' + L[L.length - 1]; };
+/* El diseño cabe en un enlace corto: bits empaquetados en letras de URL. Posiciones cada 5 cm; si no caen ahí, cada medio centímetro. */
+const B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_', CT = [...'scukdbmlpezqgtorwnxi'].map(c => LETRA[c]), CM = Object.keys(MUEBLES), CL = 'vla', CV = 'pavgc', CE = 'RLUC', D0 = 300;
+function codifica(S, conMuebles = true) {
+  let b = ''; const w = (v, n) => { b += topa(Math.round(v), 0, 2 ** n - 1).toString(2).padStart(n, '0'); }, z = zona(S), P = plantas(S), si = v => w(v ? 1 : 0, 1);
+  w(S.a, 13); w(S.b, 14); for (const k of 'fpid') { w(CL.indexOf(S.l[k].t), 2); w(S.l[k].r, 11); } w(S.pa[0], 6); w(S.pa[1], 6); w(S.co[0], 7); w(S.co[1], 7); w(S.np, 2);
+  const conE = S.np > 1 || P[0].some(r => r.t === 'escalera'); si(conE); if (conE) { for (const k of 'fpid') w(S.vo[k] / 5, 6); for (const h of S.al) w(h, 9); w(CE.indexOf(S.es.t), 2); w(S.es.an, 8); w(S.es.de, 8); w(S.es.hu, 6); w(S.es.g == null ? 15 : S.es.g, 4); }
+  for (const C of P) { w(C.length, 6); for (const r of C) {
+    const q = [r.x + D0, z.H - r.y - r.h + D0, r.w, r.h], g = q.every(v => v % 5 === 0); w(CT.indexOf(r.t), 5); si(g); if (g) { w(q[0] / 5, 10); w(q[1] / 5, 12); w(q[2] / 5, 10); w(q[3] / 5, 10); } else { w(q[0] * 2, 14); w(q[1] * 2, 15); w(q[2] * 2, 13); w(q[3] * 2, 13); }
+    si(r.ab === 0); si(r.m); const f = conMuebles && r.f; si(f);
+    if (r.m) { w((r.o || []).length, 4); for (const o of r.o || []) { w(CV.indexOf(o.k), 3); w(o.s, 2); w(o.d, 12); w(o.l, 11); w(o.g || 0, 1); w(o.h || 0, 1); } }
+    if (f) { w(f.w, 12); w(f.h, 12); w(f.p.length, 5); for (const p of f.p) { w(CM.indexOf(p.k), 6); w(p.r, 2); w(p.x / 2, 10); w(p.y / 2, 10); si(p.l); if (p.l) w(p.l / 5, 7); si(p.f); if (p.f) w(p.f / 5, 6); } }
+  } }
+  si(S.e); if (S.e) { for (const L of [S.e.X, S.e.Y]) { w(L.length, 4); for (const e of L) { w((e.c + D0) * 2, 15); w(e.al == null ? 7 : e.al + 2, 3); if (e.al != null) w((e.w + D0) * 2, 15); } } const Q = Object.entries(S.e.q); w(Q.length, 6); for (const [k, v] of Q) { const [i, j] = k.split(','); w(+i, 4); w(+j, 4); w(v === 0 ? 0 : v === 1 ? 1 : 2, 2); if (v && v !== 1) { w(v[0], 7); w(v[1], 7); } } }
+  if (S.np > 1 && S.es.b) { si(1); w(S.es.b, 2); w(S.es.bs ?? 7, 3); }
+  while (b.length % 6) b += '0'; return '1' + b.match(/.{6}/g).map(x => B64[parseInt(x, 2)]).join('');
+}
+function decodifica(t) {                                       // un enlace viene de afuera: se valida todo y, ante la duda, no se abre
+  try {
+    if (!/^1[\w-]{12,4000}$/.test(t)) return null; const b = [...t.slice(1)].map(c => B64.indexOf(c).toString(2).padStart(6, '0')).join(''); let i = 0; const r = n => { if (i + n > b.length) throw 0; const v = parseInt(b.slice(i, i + n), 2); i += n; return v; }, en = (v, a, c) => { if (!(v >= a && v <= c)) throw 0; return v; };
+    const S = { ...nuevo(), a: en(r(13), 300, 4000), b: en(r(14), 300, 10000), l: {}, k: 0, pl: [], c: [] }; for (const k of 'fpid') { const q = CL[r(2)], v = r(11); if (!q) return null; S.l[k] = { t: k === 'f' ? 'v' : q, r: v }; }
+    S.pa = [en(r(6), 5, 40), en(r(6), 5, 40)]; S.co = [en(r(7), 10, 120), en(r(7), 10, 120)]; S.np = en(r(2), 1, 3);
+    if (r(1)) { for (const k of 'fpid') S.vo[k] = r(6) * 5; S.al = [0, 1, 2].map(() => en(r(9), 200, 500)); S.es = { t: CE[r(2)], an: en(r(8), 60, 250), de: en(r(8), 60, 250), hu: en(r(6), 20, 45) }; const g = r(4); if (g < 8) S.es.g = g; }
+    let id = 1; const H = zona(S).H; for (let p = 0; p < S.np; p++) { const C = [], n = en(r(6), 0, 40); for (let k = 0; k < n; k++) {
+      const q = CT[r(5)], g = r(1), [x, y, w, h] = g ? [r(10) * 5, r(12) * 5, r(10) * 5, r(10) * 5] : [r(14) / 2, r(15) / 2, r(13) / 2, r(13) / 2], ce = r(1), m = r(1), f = r(1); if (!q || w < 60 || h < 60) return null; const c = { id: id++, t: q, x: x - D0, y: H - (y - D0) - h, w, h }; if (ce) c.ab = 0;
+      if (m) { c.m = 1; c.o = Array.from({ length: r(4) }, () => ({ k: CV[r(3)], s: r(2), d: r(12), l: r(11), g: r(1), h: r(1) })).filter(o => o.k); }
+      if (f) { const fw = r(12), fh = r(12); c.f = { w: fw, h: fh, p: Array.from({ length: r(5) }, () => { const p = { k: CM[r(6)], r: r(2), x: r(10) * 2, y: r(10) * 2 }; if (r(1)) p.l = r(7) * 5; if (r(1)) p.f = r(6) * 5; return p; }).filter(p => p.k) }; }
+      C.push(c); } S.pl.push(C); }
+    if (r(1)) { const L = () => Array.from({ length: en(r(4), 2, 15) }, () => { const c = r(15) / 2 - D0, a = r(3); return a === 7 ? { c, w: c, al: null } : { c, al: en(a, 0, 4) - 2, w: r(15) / 2 - D0 }; }); S.e = { X: L(), Y: L(), q: {} }; const n = r(6); for (let k = 0; k < n; k++) { const c = r(4) + ',' + r(4), v = r(2); S.e.q[c] = v < 2 ? v : [en(r(7), 10, 120), en(r(7), 10, 120)]; } }
+    if (b.length - i >= 6 && r(1)) { const q = r(2), s = r(3); if (q === 1 || q === 2) { S.es.b = q; if (s < 5) S.es.bs = s; } }
+    S.n = id; S.c = S.pl[0]; for (let k = 0; k < S.np; k++) { const D = enPlanta(S, k), z = zona(D), C = D.c; if (C.some((c, i) => (k ? c.x < -D0 || c.y < -D0 || c.x + c.w > z.W + D0 || c.y + c.h > z.H + D0 : !dentro(c, z)) || C.some((d, j) => j > i && choca(c, d)))) return null; } return S;
+  } catch (e) { return null; }
+}
+
+const API = { TIPOS, LADOS, MUEBLES, SURTIDO, TOPE, minCol, get MURO() { return MURO; }, usa, nuevo, zona, plantas, enPlanta, volado, casa, casaPisos, reparte, reacomoda, daPaso, daPasos, encoge, trabada, abrePasillo, sinPaso, deja, entreCamas, plantaAlta, conPlantas, mudanza, engrosa, porBandas, programa, aires, cuenta, vanos, revisa, tramos, interiores, nombres, principal, metros, marco, choca, dentro, lugar, suelta, permuta, muevePared, topaEscalera, pared, mide, gira, agrega, infla, chico, contacto, enlaza, abreSitio, ajustaEscalera, cambiaEscalera, enlazaBien, quieta, medidaEsc, subidas: (S, k) => { usa(S); return subidas(k); }, orienta, deCuarto, congela, quitaVano, cambiaVano, ponVano, columnas, tapadas, mueveEje, agregaEje, quitaEje, ponNodo, alinea, amuebla, huella, solape, libres, ponMueble, mueveMueble, barre, pintaLote, pintaCotas, pintaAbajo, pintaCuarto, pintaMuros, pintaEjes, pieza, giro, resumen, lista: lista_, codifica, decodifica, esc, letraEje: LETRAS };
+if (typeof module !== 'undefined') module.exports = API;
+return API;
+})();

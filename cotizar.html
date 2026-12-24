@@ -1,150 +1,71 @@
-<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
-<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta http-equiv="Expires" content="0">
-<meta http-equiv="X-Content-Type-Options" content="nosniff"><meta http-equiv="X-Frame-Options" content="DENY">
-<link rel="icon" href="/favicon.ico" type="image/x-icon">
-<link rel="apple-touch-icon" href="/favicon.png">
-<title>Cotizar Planos — ÁGILMENTE</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Montserrat:ital,wght@0,400;0,600;0,700;0,800;1,400&family=DM+Serif+Display&display=swap" rel="stylesheet">
-<style>
-:root{--dark:#25356A;--dark-rgb:37,53,106;--light:#68B8D9;--light-rgb:104,184,217;--gold:#FFC107;--gray:#6b7280;--bg:#f8fafc}
-*{margin:0;padding:0;box-sizing:border-box}html{scroll-behavior:smooth;scroll-padding-top:80px}body{font-family:'Montserrat',sans-serif;color:#333;background:var(--bg);line-height:1.7}a{color:var(--dark);text-decoration:none}
-.nav{position:fixed;top:0;left:0;right:0;z-index:100;background:rgba(255,255,255,.97);backdrop-filter:blur(10px);border-bottom:1px solid rgba(0,0,0,.06);padding:0 24px;height:70px;display:flex;align-items:center;justify-content:space-between}
-.nav.scrolled{box-shadow:0 2px 20px rgba(0,0,0,.1)}.nav-logo{font-size:22px;font-weight:800;display:flex;align-items:center;gap:8px}.nav-logo .d{color:var(--dark)}.nav-logo .l{color:var(--light)}
-.nav-links{display:flex;gap:24px;align-items:center}.nav-links a{font-size:13px;font-weight:600;color:var(--gray);text-transform:uppercase;letter-spacing:.5px;transition:color .2s}.nav-links a:hover{color:var(--dark)}
-.nav-cta{background:var(--gold);color:var(--dark)!important;padding:10px 22px;border-radius:24px;font-weight:700;transition:all .2s}.nav-cta:hover{transform:translateY(-1px);box-shadow:0 4px 12px rgba(255,193,7,.4)}
-.nav-menu-btn{display:none;background:none;border:none;font-size:24px;cursor:pointer;color:var(--dark)}
-@media(max-width:768px){.nav-links{display:none;position:absolute;top:70px;left:0;right:0;background:#fff;flex-direction:column;padding:20px;gap:16px;box-shadow:0 4px 24px rgba(0,0,0,.08)}.nav-links.open{display:flex}.nav-menu-btn{display:block}}
-section{padding:80px 24px}.container{max-width:1080px;margin:0 auto}
-.section-label{text-transform:uppercase;font-size:12px;font-weight:700;color:var(--light);letter-spacing:2px;margin-bottom:8px}.section-title{font-family:'DM Serif Display',serif;font-size:36px;color:var(--dark);margin-bottom:16px}.section-desc{font-size:16px;color:var(--gray);max-width:600px;margin-bottom:40px}
-.btn-primary{background:var(--gold);color:var(--dark);padding:14px 32px;border-radius:30px;font-weight:700;font-size:15px;transition:all .2s;display:inline-block;border:none;cursor:pointer}.btn-primary:hover{transform:translateY(-2px);box-shadow:0 6px 20px rgba(255,193,7,.4)}
-.btn-secondary{border:2px solid var(--dark);color:var(--dark);padding:12px 30px;border-radius:30px;font-weight:700;font-size:15px;transition:all .2s;display:inline-block}.btn-secondary:hover{background:var(--dark);color:#fff}
-.fade-in{opacity:0;transform:translateY(20px);transition:all .6s ease}.fade-in.visible{opacity:1;transform:translateY(0)}
-.footer{background:var(--dark);color:rgba(255,255,255,.7);padding:50px 24px 30px}.footer-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:30px;max-width:1080px;margin:0 auto}
-.footer h4{color:#fff;font-size:14px;margin-bottom:12px}.footer p,.footer a{font-size:13px;color:rgba(255,255,255,.6);line-height:1.8}.footer a:hover{color:var(--gold)}
-.footer-brand{font-size:24px;font-weight:800}.footer-brand .d{color:#fff}.footer-brand .l{color:var(--light)}.footer-bottom{text-align:center;margin-top:30px;padding-top:20px;border-top:1px solid rgba(255,255,255,.1);font-size:12px}
-
-.form-header{background:linear-gradient(135deg,#3a4d8a,#2d3f72);padding:30px 20px;text-align:center;color:#fff;position:relative;overflow:hidden}
-.form-header::before{content:'';position:absolute;inset:0;background:repeating-linear-gradient(0deg,transparent,transparent 39px,rgba(255,255,255,.03) 39px,rgba(255,255,255,.03) 40px),repeating-linear-gradient(90deg,transparent,transparent 39px,rgba(255,255,255,.03) 39px,rgba(255,255,255,.03) 40px)}
-.form-header>*{position:relative;z-index:1}
-.fcontainer{max-width:640px;margin:-20px auto 40px;padding:0 16px;position:relative;z-index:2}
-.fcard{background:#fff;border-radius:12px;padding:28px 24px;box-shadow:0 4px 24px rgba(0,0,0,.08)}
-.fst{font-size:15px;font-weight:700;color:var(--dark);margin:22px 0 12px;padding-bottom:8px;border-bottom:2px solid var(--light);display:flex;align-items:center;gap:8px}.fst:first-child{margin-top:0}
-.fst .n{background:var(--dark);color:#fff;width:24px;height:24px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12px;flex-shrink:0}
-.fg{margin-bottom:16px}.fg label{display:block;font-size:13px;font-weight:600;color:#444;margin-bottom:5px}.fg .req{color:#e74c3c}
-.fg input,.fg select,.fg textarea{width:100%;padding:11px 14px;border:1.5px solid #dde;border-radius:8px;font-family:Montserrat,sans-serif;font-size:14px;background:#fafbfc;transition:border .2s}
-.fg input:focus,.fg select:focus,.fg textarea:focus{outline:none;border-color:var(--light);box-shadow:0 0 0 3px rgba(var(--light-rgb),.15);background:#fff}
-.fg textarea{resize:vertical;min-height:80px}.fg .hint{font-size:11px;color:#999;margin-top:4px}
-.form-row{display:grid;grid-template-columns:1fr 1fr;gap:12px}@media(max-width:480px){.form-row{grid-template-columns:1fr}}
-.rg{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}.ro{position:relative;cursor:pointer}.ro input{position:absolute;opacity:0}
-.ro .lbl{display:block;padding:8px 14px;border:1.5px solid #dde;border-radius:20px;font-size:12px;transition:all .2s;background:#fafbfc}.ro input:checked+.lbl{background:var(--dark);color:#fff;border-color:var(--dark)}
-.co{display:flex;align-items:center;gap:8px;padding:5px 0;cursor:pointer;font-size:13px}.co input{width:17px;height:17px;accent-color:var(--dark)}
-.submit-btn{width:100%;padding:15px;background:var(--gold);color:var(--dark);font-family:Montserrat,sans-serif;font-size:16px;font-weight:800;border:none;border-radius:30px;cursor:pointer;transition:all .2s;margin-top:20px}
-.submit-btn:hover{transform:translateY(-2px);box-shadow:0 6px 20px rgba(255,193,7,.4)}.submit-btn:disabled{opacity:.6;cursor:not-allowed;transform:none}
-.success-box{display:none;text-align:center;padding:40px 20px}.success-box .ico{font-size:56px;margin-bottom:12px}.success-box h2{color:var(--dark);margin-bottom:10px}.success-box p{color:var(--gray);font-size:14px}
-.divider{height:1px;background:#eef;margin:22px 0}
-.info-banner{background:#fff;border-radius:12px;padding:18px 22px;margin-bottom:18px;box-shadow:0 4px 24px rgba(0,0,0,.08);border-left:4px solid var(--light)}
-.info-banner h3{color:var(--dark);font-size:14px;margin-bottom:8px}.info-banner p{font-size:13px;color:#666;line-height:1.6}
-
-.wa-widget{position:fixed;bottom:24px;right:24px;z-index:90}.wa-fab{width:56px;height:56px;border-radius:50%;background:#25d366;border:none;cursor:pointer;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 16px rgba(0,0,0,.2);transition:transform .2s}.wa-fab:hover{transform:scale(1.1)}
-.wa-chat{position:absolute;bottom:70px;right:0;width:320px;background:#fff;border-radius:16px;box-shadow:0 8px 32px rgba(0,0,0,.15);overflow:hidden;display:none}.wa-chat.open{display:block;animation:waUp .3s ease}@keyframes waUp{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
-.wa-hd{background:#25d366;color:#fff;padding:14px 16px;display:flex;justify-content:space-between;align-items:center}.wa-bd{padding:16px;background:#e5ddd5}.wa-bbl{background:#fff;padding:10px 14px;border-radius:0 12px 12px 12px;font-size:13px;line-height:1.5;margin-bottom:12px;box-shadow:0 1px 2px rgba(0,0,0,.1)}
-.wa-inp{width:100%;padding:10px;border:1px solid #ddd;border-radius:8px;font-family:Montserrat,sans-serif;font-size:13px;resize:none;margin-bottom:8px}.wa-snd{width:100%;padding:10px;background:#25d366;color:#fff;border:none;border-radius:8px;font-family:Montserrat,sans-serif;font-weight:700;font-size:14px;cursor:pointer}.wa-snd:hover{background:#1da855}
-@media(max-width:400px){.wa-chat{width:calc(100vw - 48px)}}
-</style></head><body>
-<nav class="nav" id="nav">
-<a href="index.html" class="nav-logo"><svg xmlns="http://www.w3.org/2000/svg" viewBox="100 120 440 360" width="36" height="30"><path fill="#25356A" d="M314.31,369.38c0,15.32-0.24,30.65,0.06,45.96c0.44,22.71-13.91,40.3-35.87,45.33c-28.48,6.52-58.61-9.87-66.66-38.47c-0.78-2.78-2-3.39-4.69-3.42c-28.18-0.35-53.05-19.12-60.28-45.49c-1.86-6.77-2.81-13.73-1.94-20.78c0.22-1.77-0.66-2.57-1.68-3.58c-11.14-10.97-18.92-23.98-21.18-39.48c-4.14-28.31,4.94-51.68,27.92-69.23c1.58-1.2,2.48-2.22,2.28-4.48c-2.49-28.14,9.94-48.15,34.09-61.52c8.65-4.79,18.15-6.9,27.99-7.39c1.93-0.1,2.82-0.74,3.6-2.5c6.08-13.8,16.02-23.8,30.34-28.74c21.37-7.38,44.4-0.46,55.98,18.3c5.7,9.24,7.38,18.9,3.14,29.66c-7.73,19.6-14.72,39.49-21.94,59.29c-8.56,23.5-16.99,47.05-25.61,70.52c-1.05,2.86-0.6,3.46,2.38,3.44c16.2-0.12,32.4,0,48.59-0.16c2.78-0.03,3.66,0.45,3.63,3.48c-0.18,16.41-0.09,32.83-0.09,49.25z"/><path fill="#68B8D9" d="M321.89,217.03c0-14.01-0.23-28.02,0.06-42.02c0.36-17.57,9.29-30.01,24.63-37.71c12.7-6.38,25.98-6.29,39.06-0.91c11.96,4.92,20.51,13.62,25.8,25.33c1.67,3.69,3.68,4.82,7.76,5.04c13.53,0.73,25.79,5.35,36.46,13.89c12.46,9.97,20.13,22.84,23.27,38.43c1.02,5.06,1.56,10.24,0.77,15.32c-0.47,3.04,0.53,4.65,2.74,6.3c8.92,6.63,15.92,14.93,21.02,24.79c14.04,27.13,9.06,60.77-12.39,82.53c-2.48,2.52-3.39,4.94-3.23,8.33c0.88,19.59-6.58,35.69-21.31,48.31c-10.23,8.77-22.31,13.68-35.83,14.6c-6.98,0.47-6.99,0.31-9.38,6.8c-8.22,22.4-28.27,36.26-52.34,35.92c-19.48-0.28-33.73-9.4-42.84-26.47c-3.19-5.98-4.44-12.64-4.09-19.37c0.27-5.19,3.21-9.7,5.13-14.43c11.96-29.48,24.01-58.91,36.08-88.34c6.01-14.67,12.11-29.3,18.19-43.93c1.27-3.04,1.16-3.34-2.15-3.34c-17.62-0.01-35.24,0.01-52.86,0.01c-4.55,0-4.56-0.02-4.57-4.42c-0.01-14.88,0-29.77,0-44.65z"/></svg><span><span class="d">ÁGIL</span><span class="l">MENTE</span></span></a>
-<button class="nav-menu-btn" onclick="document.querySelector('.nav-links').classList.toggle('open')">☰</button>
-<div class="nav-links"><a href="index.html#servicios">Servicios</a><a href="index.html#articulos">Artículos</a><a href="cotizar.html" class="nav-cta">Cotizar →</a></div></nav>
-<div class="form-header" style="padding-top:90px">
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="100 120 440 360" width="65" height="52" style="display:block;margin:0 auto 6px"><path fill="#25356A" d="M314.31,369.38c0,15.32-0.24,30.65,0.06,45.96c0.44,22.71-13.91,40.3-35.87,45.33c-28.48,6.52-58.61-9.87-66.66-38.47c-0.78-2.78-2-3.39-4.69-3.42c-28.18-0.35-53.05-19.12-60.28-45.49c-1.86-6.77-2.81-13.73-1.94-20.78c0.22-1.77-0.66-2.57-1.68-3.58c-11.14-10.97-18.92-23.98-21.18-39.48c-4.14-28.31,4.94-51.68,27.92-69.23c1.58-1.2,2.48-2.22,2.28-4.48c-2.49-28.14,9.94-48.15,34.09-61.52c8.65-4.79,18.15-6.9,27.99-7.39c1.93-0.1,2.82-0.74,3.6-2.5c6.08-13.8,16.02-23.8,30.34-28.74c21.37-7.38,44.4-0.46,55.98,18.3c5.7,9.24,7.38,18.9,3.14,29.66c-7.73,19.6-14.72,39.49-21.94,59.29c-8.56,23.5-16.99,47.05-25.61,70.52c-1.05,2.86-0.6,3.46,2.38,3.44c16.2-0.12,32.4,0,48.59-0.16c2.78-0.03,3.66,0.45,3.63,3.48c-0.18,16.41-0.09,32.83-0.09,49.25z"/><path fill="#68B8D9" d="M321.89,217.03c0-14.01-0.23-28.02,0.06-42.02c0.36-17.57,9.29-30.01,24.63-37.71c12.7-6.38,25.98-6.29,39.06-0.91c11.96,4.92,20.51,13.62,25.8,25.33c1.67,3.69,3.68,4.82,7.76,5.04c13.53,0.73,25.79,5.35,36.46,13.89c12.46,9.97,20.13,22.84,23.27,38.43c1.02,5.06,1.56,10.24,0.77,15.32c-0.47,3.04,0.53,4.65,2.74,6.3c8.92,6.63,15.92,14.93,21.02,24.79c14.04,27.13,9.06,60.77-12.39,82.53c-2.48,2.52-3.39,4.94-3.23,8.33c0.88,19.59-6.58,35.69-21.31,48.31c-10.23,8.77-22.31,13.68-35.83,14.6c-6.98,0.47-6.99,0.31-9.38,6.8c-8.22,22.4-28.27,36.26-52.34,35.92c-19.48-0.28-33.73-9.4-42.84-26.47c-3.19-5.98-4.44-12.64-4.09-19.37c0.27-5.19,3.21-9.7,5.13-14.43c11.96-29.48,24.01-58.91,36.08-88.34c6.01-14.67,12.11-29.3,18.19-43.93c1.27-3.04,1.16-3.34-2.15-3.34c-17.62-0.01-35.24,0.01-52.86,0.01c-4.55,0-4.56-0.02-4.57-4.42c-0.01-14.88,0-29.77,0-44.65z"/></svg>
-<div style="font-size:22px;font-weight:800"><span style="color:#fff">ÁGIL</span><span style="color:var(--light)">MENTE</span></div>
-<div style="font-size:12px;color:rgba(255,255,255,.6);font-style:italic;margin-top:2px">Lo que necesitas, al alcance de tus manos.</div>
-<h1 style="font-size:28px;font-weight:800;margin-top:10px">Cotizar <span style="color:var(--gold)">Planos</span></h1>
-<p style="font-size:14px;color:rgba(255,255,255,.6);margin-top:8px">¡Olvídate de los dolores de cabeza!</p>
-</div>
-<div class="fcontainer">
-<div class="info-banner"><h3>📋 ¿Cómo funciona?</h3><p>Completa el formulario. Te contactaremos en <strong>menos de 24 horas</strong>. Planos Flash 48H en Portoviejo y Manta.</p></div>
-<div class="fcard"><form id="pForm">
-<div class="fst"><span class="n">1</span> Datos del cliente</div>
-<div class="form-row"><div class="fg"><label>Nombre <span class="req">*</span></label><input name="nombre" required placeholder="Juan Pérez"></div><div class="fg"><label>Cédula/RUC</label><input name="cedula" maxlength="13"></div></div>
-<div class="form-row"><div class="fg"><label>Teléfono/WhatsApp <span class="req">*</span></label><input name="telefono" required placeholder="0991234567" maxlength="10"></div><div class="fg"><label>Email</label><input type="email" name="email"></div></div>
-<div class="fg"><label>Cantón <span class="req">*</span></label><select name="canton" required id="cs"><option value="">Seleccionar cantón...</option>
-<option value="Portoviejo">⚡ Portoviejo (Flash 48H)</option><option value="Manta">⚡ Manta (Flash 48H)</option>
-<option value="Chone">Chone</option><option value="El Carmen">El Carmen</option><option value="Jipijapa">Jipijapa</option>
-<option value="Montecristi">Montecristi</option><option value="Pedernales">Pedernales</option><option value="Rocafuerte">Rocafuerte</option>
-<option value="Santa Ana">Santa Ana</option><option value="Sucre">Sucre (Bahía)</option><option value="Tosagua">Tosagua</option>
-<option value="Bolívar">Bolívar</option><option value="Junín">Junín</option><option value="Paján">Paján</option>
-<option value="Pichincha">Pichincha</option><option value="Puerto López">Puerto López</option><option value="San Vicente">San Vicente</option>
-<option value="24 de Mayo">24 de Mayo</option><option value="Flavio Alfaro">Flavio Alfaro</option><option value="Jaramijó">Jaramijó</option>
-<option value="Olmedo">Olmedo</option><option value="Otro">Otro</option></select>
-<div class="hint" id="fH" style="display:none;color:var(--dark);font-weight:600">⚡ ¡Flash 48H disponible!</div>
-<div class="hint" id="nH" style="display:none">Flash 48H solo en Portoviejo y Manta.</div></div>
-
-<div class="fst"><span class="n">2</span> Datos del proyecto</div>
-<div class="form-row"><div class="fg"><label>Frente (m) <span class="req">*</span></label><input type="number" name="frente" required step="0.1" min="1"></div><div class="fg"><label>Fondo (m) <span class="req">*</span></label><input type="number" name="fondo" required step="0.1" min="1"></div></div>
-<div class="fg"><label>¿Terreno regular?</label><div class="rg"><label class="ro"><input type="radio" name="terreno_regular" value="Sí"><span class="lbl">✅ Sí</span></label><label class="ro"><input type="radio" name="terreno_regular" value="No"><span class="lbl">⚠️ No</span></label><label class="ro"><input type="radio" name="terreno_regular" value="No sé"><span class="lbl">🤔 No sé</span></label></div></div>
-<div class="form-row"><div class="fg"><label>Pisos <span class="req">*</span></label><select name="pisos" required><option value="">...</option><option>1</option><option>2</option><option>3</option><option>4+</option></select></div><div class="fg"><label>Dormitorios</label><select name="dormitorios"><option value="">...</option><option>1</option><option>2</option><option>3</option><option>4+</option></select></div></div>
-<div class="fg"><label>Baños</label><select name="banos"><option value="">...</option><option>1</option><option>2</option><option>3</option><option>4+</option></select></div>
-<div class="fg"><label>Espacios adicionales</label><div style="display:grid;grid-template-columns:1fr 1fr;gap:4px"><label class="co"><input type="checkbox" name="espacios" value="Garaje"> Garaje</label><label class="co"><input type="checkbox" name="espacios" value="Terraza"> Terraza</label><label class="co"><input type="checkbox" name="espacios" value="Local comercial"> Local</label><label class="co"><input type="checkbox" name="espacios" value="Patio"> Patio</label><label class="co"><input type="checkbox" name="espacios" value="Lavandería"> Lavandería</label><label class="co"><input type="checkbox" name="espacios" value="Cuarto servicio"> Cuarto servicio</label></div></div>
-<div class="fg"><label>Urgencia</label><div class="rg"><label class="ro"><input type="radio" name="urgencia" value="48h"><span class="lbl">⚡ 48H</span></label><label class="ro"><input type="radio" name="urgencia" value="1 sem"><span class="lbl">📅 1 sem</span></label><label class="ro"><input type="radio" name="urgencia" value="2 sem"><span class="lbl">🗓️ 2 sem</span></label><label class="ro"><input type="radio" name="urgencia" value="Sin prisa"><span class="lbl">🕐 Sin prisa</span></label></div></div>
-<div class="divider"></div>
-<div class="fst"><span class="n">3</span> Adicionales</div>
-<div class="fg"><label class="co" style="padding:12px;background:#fff8e1;border-radius:8px;border:1px solid var(--gold)"><input type="checkbox" name="subir_proyecto" value="Sí"><span><strong>Ayuda para subir al municipio (+$50)</strong></span></label></div>
-<div class="fg"><label>Comentarios</label><textarea name="comentarios" placeholder="Detalles adicionales..."></textarea></div>
-<div style="position:absolute;left:-9999px" aria-hidden="true"><input name="website_url" tabindex="-1"></div>
-<input type="hidden" name="servicio" value="Planos">
-<button type="submit" class="submit-btn" id="btn">ENVIAR SOLICITUD →</button>
-<div style="text-align:center;font-size:11px;color:#999;margin-top:12px">Te contactaremos en menos de 24 horas.</div>
-</form>
-<div class="success-box" id="ok"><div class="ico">✅</div><h2>¡Solicitud recibida!</h2><p>Te contactaremos en menos de 24 horas.</p><p style="margin-top:16px"><a href="index.html" class="btn-secondary">← Volver al inicio</a></p></div>
-</div></div>
-<footer class="footer"><div class="footer-grid">
-<div><div class="footer-brand"><span class="d">ÁGIL</span><span class="l">MENTE</span></div><p style="margin-top:8px">Lo que necesitas, al alcance de tus manos.</p></div>
-<div><h4>Servicios</h4><p><a href="index.html#servicios">Planos Flash 48H</a></p><p><a href="index.html#articulos">Publicación de Artículos</a></p><p><a href="cotizar.html">Cotizar</a></p></div>
-<div><h4>Contacto</h4><p id="ftPhone">📱 +593 96 333 4582</p><p id="ftEmail">📧 info@agilmente.org</p><p>🌐 agilmente.org</p></div>
-</div><div class="footer-bottom">© 2026 ÁGILMENTE · Manabí, Ecuador</div></footer>
-<div class="wa-widget" id="waWidget">
-  <div class="wa-chat" id="waChat">
-    <div class="wa-hd"><div style="display:flex;align-items:center;gap:10px"><svg width="20" height="20" viewBox="0 0 24 24" fill="white"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/></svg><div><div style="font-weight:700;font-size:14px">ÁGILMENTE</div><div style="font-size:11px;opacity:.8">Responde en menos de 1 hora</div></div></div><button onclick="document.getElementById('waChat').classList.remove('open')" style="background:none;border:none;color:white;font-size:20px;cursor:pointer">✕</button></div>
-    <div class="wa-bd"><div class="wa-bbl">👋 ¡Hola! ¿En qué podemos ayudarte?</div><textarea id="waMsg" class="wa-inp" rows="3"></textarea><button onclick="sendWA()" class="wa-snd">Enviar por WhatsApp →</button></div>
+<!DOCTYPE html>
+<html lang="es-EC">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cotizar planos en Manabí | Ágilmente</title>
+<meta name="description" content="Cotiza los planos de tu casa: arquitectónico, estructural, eléctrico e hidrosanitario. Planos Flash en 48 horas en Portoviejo y Manta.">
+<link rel="canonical" href="https://agilmente.org/cotizar.html">
+<meta property="og:type" content="website"><meta property="og:locale" content="es_EC"><meta property="og:site_name" content="Ágilmente">
+<meta property="og:title" content="Cotizar planos en Manabí | Ágilmente"><meta property="og:description" content="Cotiza los planos de tu casa: arquitectónico, estructural, eléctrico e hidrosanitario. Planos Flash en 48 horas en Portoviejo y Manta."><meta property="og:url" content="https://agilmente.org/cotizar.html">
+<meta property="og:image" content="https://agilmente.org/assets/compartir.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="Ágilmente: planos en 48 horas y artículos en revistas indexadas">
+<meta name="twitter:card" content="summary_large_image"><meta name="theme-color" content="#ffffff">
+<link rel="icon" href="favicon.svg" type="image/svg+xml"><link rel="icon" href="favicon.ico" sizes="48x48"><link rel="apple-touch-icon" href="favicon.png"><link rel="manifest" href="site.webmanifest">
+<link rel="preload" href="assets/montserrat.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="estilos.css?v=c75ad46c">
+</head>
+<body>
+<a class="saltar" href="#contenido">Ir al contenido</a>
+<header class="barra">
+  <a class="logo" href="index.html" aria-label="Ágilmente, inicio"><svg viewBox="0 0 1206.14 200" role="img" aria-label="Ágilmente"><g transform="scale(0.39841)"><path class="mi" fill="#1C3472" d="M288.06 101.06A72.5 72.5 0 1 0 151.14 54.11A95.5 95.5 0 0 0 51.79 161.74A108.5 108.5 0 0 0 39.66 332.87A93.5 93.5 0 0 0 141.24 437.09A76.5 76.5 0 0 0 293.5 426.5V291H210Z"/><path class="md" fill="#5BC4EE" d="M306.5 73.5A72.5 72.5 0 0 1 448.86 54.11A95.5 95.5 0 0 1 548.21 161.74A108.5 108.5 0 0 1 560.34 332.87A93.5 93.5 0 0 1 458.76 437.09A76.5 76.5 0 1 1 312.51 396.78L390 213H306.5Z"/></g><path fill="#1C3472" d="M270.94 156.5 317.3 51.5H346.56L392.98 156.5H362.15L325.87 66.02H337.53L301.26 156.5ZM296.28 136.06 303.93 114.19H355.21L362.91 136.06ZM317.32 42.95 337.31 20.16H365.93L337.59 42.95ZM452.49 158.57Q439.93 158.57 429.34 154.6Q418.76 150.62 410.97 143.3Q403.19 135.97 398.89 125.99Q394.59 116.01 394.59 104Q394.59 91.99 398.89 82.01Q403.19 72.03 411.05 64.7Q418.91 57.38 429.59 53.4Q440.28 49.43 453.1 49.43Q467.86 49.43 479.55 54.35Q491.24 59.27 499.01 68.56L480.03 85.67Q474.66 79.78 468.4 76.86Q462.14 73.93 454.57 73.93Q447.84 73.93 442.3 76.06Q436.76 78.18 432.81 82.17Q428.86 86.16 426.71 91.65Q424.56 97.15 424.56 104Q424.56 110.59 426.71 116.14Q428.86 121.69 432.81 125.7Q436.76 129.71 442.17 131.89Q447.59 134.07 454.22 134.07Q460.87 134.07 467.13 131.88Q473.39 129.69 479.88 124.42L496.56 145.22Q487.48 151.72 475.69 155.15Q463.9 158.57 452.49 158.57ZM496.56 145.22 470.24 141.42V101.76H496.56ZM515.5 156.5V51.5H545.22V156.5ZM566.35 156.5V51.5H596.07V132.96H646.12V156.5ZM657.85 51.5L682.29 51.5L718.87 111.71L718.87 146.17L712.15 146.17L685.21 102.31L685.21 156.5L657.85 156.5Z"/><path fill="#5BC4EE" d="M719.17 112.21L755.19 51.5L779.64 51.5L779.89 156.5L752.53 156.5L752.3 100.92L725.33 146.17L718.87 146.17L718.87 111.71ZM800.95 156.5V51.5H883.18V74.52H830.25V133.48H885.17V156.5ZM828.18 114.28V92.18H876.93V114.28ZM901.75 156.5V51.5H926.19L984.01 121.45H972.47V51.5H1001.57V156.5H977.12L919.3 86.55H930.85V156.5ZM1044.89 156.5V75.04H1012.69V51.5H1106.8V75.04H1074.61V156.5ZM1117.9 156.5V51.5H1200.13V74.52H1147.2V133.48H1202.12V156.5ZM1145.13 114.28V92.18H1193.88V114.28Z"/></svg></a>
+  <nav aria-label="Principal"><a href="index.html#planos">Planos</a><a href="index.html#disena">Diseña tu casa</a><a href="index.html#articulos">Artículos</a><a href="index.html#pasos">Cómo trabajamos</a><a class="btn" href="cotizar.html">Cotizar</a></nav>
+</header>
+<main class="hoja-form" id="contenido">
+  <section class="lado a sobre-marino"><div class="fijo">
+    <h1>Cotizar planos</h1>
+    <p>Llena los datos de tu terreno y te contactamos en menos de 24 horas.</p>
+    <p><a class="enlace" href="disenar.html">Prefiero diseñar mi casa</a></p>
+    <p>¿Prefieres conversar?</p>
+    <a class="btn" data-wa="planos" href="https://wa.me/593963334582?text=Hola%20%C3%81GILMENTE%2C%20quiero%20cotizar%20planos.%0A%0ACant%C3%B3n%3A%20%0AMedidas%20del%20terreno%20%28frente%20x%20fondo%29%3A%20%0AN%C3%BAmero%20de%20pisos%3A%20" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/></svg>Escribir por WhatsApp</a>
+    <svg class="marca" viewBox="0 0 600 502" aria-hidden="true"><path class="mi" fill="#FFFFFF" d="M288.06 101.06A72.5 72.5 0 1 0 151.14 54.11A95.5 95.5 0 0 0 51.79 161.74A108.5 108.5 0 0 0 39.66 332.87A93.5 93.5 0 0 0 141.24 437.09A76.5 76.5 0 0 0 293.5 426.5V291H210Z"/><path class="md" fill="#5BC4EE" d="M306.5 73.5A72.5 72.5 0 0 1 448.86 54.11A95.5 95.5 0 0 1 548.21 161.74A108.5 108.5 0 0 1 560.34 332.87A93.5 93.5 0 0 1 458.76 437.09A76.5 76.5 0 1 1 312.51 396.78L390 213H306.5Z"/></svg>
+  </div></section>
+  <section class="campo-form">
+    <form data-form="planos">
+      <fieldset><legend>Tus datos</legend>
+        <div class="c"><label for="nombre">Nombre</label><input id="nombre" name="nombre" data-n="Nombre" required autocomplete="name"></div>
+        <div class="par"><div class="c"><label for="telefono">Teléfono o WhatsApp</label><input id="telefono" name="telefono" data-n="Teléfono" required type="tel" inputmode="tel" autocomplete="tel-national" maxlength="10" placeholder="0991234567"></div><div class="c"><label for="cedula">Cédula o RUC <i>(opcional)</i></label><input id="cedula" name="cedula" data-n="Cédula o RUC" inputmode="numeric" maxlength="13"></div></div>
+        <div class="c"><label for="email">Correo <i>(opcional)</i></label><input id="email" name="email" data-n="Correo" type="email" autocomplete="email"></div>
+        <div class="c"><label for="canton">Cantón</label><select id="canton" name="canton" data-n="Cantón" required><option value="">Seleccionar</option><option value="Portoviejo">Portoviejo</option><option value="Manta">Manta</option><option value="Chone">Chone</option><option value="El Carmen">El Carmen</option><option value="Jipijapa">Jipijapa</option><option value="Montecristi">Montecristi</option><option value="Pedernales">Pedernales</option><option value="Rocafuerte">Rocafuerte</option><option value="Santa Ana">Santa Ana</option><option value="Sucre">Sucre (Bahía)</option><option value="Tosagua">Tosagua</option><option value="Bolívar">Bolívar</option><option value="Junín">Junín</option><option value="Paján">Paján</option><option value="Pichincha">Pichincha</option><option value="Puerto López">Puerto López</option><option value="San Vicente">San Vicente</option><option value="24 de Mayo">24 de Mayo</option><option value="Flavio Alfaro">Flavio Alfaro</option><option value="Jaramijó">Jaramijó</option><option value="Olmedo">Olmedo</option><option value="Otro">Otro</option></select><p class="aviso" id="avisoCanton" aria-live="polite" hidden></p></div>
+      </fieldset>
+      <fieldset><legend>Tu proyecto</legend>
+        <div class="par dos"><div class="c"><label for="frente">Frente (m)</label><input id="frente" name="frente" data-n="Frente en metros" required type="number" inputmode="decimal" step="0.01" min="1"></div><div class="c"><label for="fondo">Fondo (m)</label><input id="fondo" name="fondo" data-n="Fondo en metros" required type="number" inputmode="decimal" step="0.01" min="1"></div></div>
+        <div class="terreno" aria-live="polite"><svg viewBox="0 0 150 150" aria-hidden="true"><rect x="47" y="10" width="70" height="104"/><text text-anchor="middle" x="82" y="134">Frente</text><text text-anchor="middle" transform="translate(38 62) rotate(-90)">Fondo</text></svg><div><b>Tu terreno</b><span>Escribe el frente y el fondo para verlo a escala.</span></div></div>
+        <div class="c" role="group" aria-labelledby="t_terreno_regular"><span class="tit" id="t_terreno_regular">¿El terreno es regular? <i>(opcional)</i></span><div class="ops" data-n="Terreno regular" data-k="terreno_regular"><label><input type="radio" id="terreno_regular_0" name="terreno_regular" value="Sí"><span>Sí</span></label><label><input type="radio" id="terreno_regular_1" name="terreno_regular" value="No"><span>No</span></label><label><input type="radio" id="terreno_regular_2" name="terreno_regular" value="No sé"><span>No sé</span></label></div></div>
+        <div class="par dos"><div class="c"><label for="pisos">Pisos</label><select id="pisos" name="pisos" data-n="Pisos" required><option value="">Seleccionar</option><option>1</option><option>2</option><option>3</option><option>4+</option></select></div><div class="c"><label for="dormitorios">Dormitorios <i>(opcional)</i></label><select id="dormitorios" name="dormitorios" data-n="Dormitorios"><option value="">Seleccionar</option><option>1</option><option>2</option><option>3</option><option>4+</option></select></div></div>
+        <div class="c"><label for="banos">Baños <i>(opcional)</i></label><select id="banos" name="banos" data-n="Baños"><option value="">Seleccionar</option><option>1</option><option>2</option><option>3</option><option>4+</option></select></div>
+        <div class="c" role="group" aria-labelledby="t_espacios"><span class="tit" id="t_espacios">Espacios adicionales <i>(opcional)</i></span><div class="ops" data-n="Espacios adicionales" data-k="espacios"><label><input type="checkbox" id="espacios_0" name="espacios" value="Garaje"><span>Garaje</span></label><label><input type="checkbox" id="espacios_1" name="espacios" value="Terraza"><span>Terraza</span></label><label><input type="checkbox" id="espacios_2" name="espacios" value="Local comercial"><span>Local</span></label><label><input type="checkbox" id="espacios_3" name="espacios" value="Patio"><span>Patio</span></label><label><input type="checkbox" id="espacios_4" name="espacios" value="Lavandería"><span>Lavandería</span></label><label><input type="checkbox" id="espacios_5" name="espacios" value="Cuarto servicio"><span>Cuarto de servicio</span></label></div></div>
+        <div class="c" role="group" aria-labelledby="t_urgencia"><span class="tit" id="t_urgencia">¿Para cuándo lo necesitas? <i>(opcional)</i></span><div class="ops" data-n="Urgencia" data-k="urgencia"><label><input type="radio" id="urgencia_0" name="urgencia" value="48h"><span>48 horas</span></label><label><input type="radio" id="urgencia_1" name="urgencia" value="1 sem"><span>1 semana</span></label><label><input type="radio" id="urgencia_2" name="urgencia" value="2 sem"><span>2 semanas</span></label><label><input type="radio" id="urgencia_3" name="urgencia" value="Sin prisa"><span>Sin prisa</span></label></div></div>
+      </fieldset>
+      <fieldset><legend>Extras</legend>
+        <div class="c" role="group" aria-labelledby="t_subir_proyecto"><span class="tit" id="t_subir_proyecto">Trámite en el municipio <i>(opcional)</i></span><div class="ops" data-n="Ayuda para subir al municipio" data-k="subir_proyecto"><label><input type="checkbox" id="subir_proyecto_0" name="subir_proyecto" value="Sí"><span>Quiero ayuda para subirlo (+$50)</span></label></div></div>
+        <div class="c"><label for="comentarios">Comentarios <i>(opcional)</i></label><textarea id="comentarios" name="comentarios" data-n="Comentarios" maxlength="500"></textarea></div>
+      </fieldset>
+      <div class="trampa" aria-hidden="true"><label>No llenar <input name="website_url" tabindex="-1" autocomplete="off"></label></div>
+      <input type="hidden" name="servicio" value="Planos">
+      <button class="btn enviar" type="submit">Enviar solicitud</button>
+      <div class="estado" role="alert" hidden><h3>No pudimos confirmar que tu solicitud llegó</h3><p>Tus datos siguen aquí. Envíalos por WhatsApp y te atendemos por ahí, o vuelve a intentar.</p><a class="btn" data-resumen href="#" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/></svg>Enviar por WhatsApp</a></div>
+    </form>
+    <div class="listo" tabindex="-1" hidden><h2>Solicitud recibida</h2><p>Te contactaremos en menos de 24 horas para confirmar los detalles de tu proyecto.</p><div class="fila"><a class="btn" data-resumen href="#" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/></svg>Avisar también por WhatsApp</a><a class="enlace" href="index.html">Volver al inicio</a></div></div>
+  </section>
+</main>
+<footer class="pie">
+  <div class="rej">
+    <div><svg viewBox="0 0 1206.14 200" role="img" aria-label="Ágilmente"><g transform="scale(0.39841)"><path class="mi" fill="#FFFFFF" d="M288.06 101.06A72.5 72.5 0 1 0 151.14 54.11A95.5 95.5 0 0 0 51.79 161.74A108.5 108.5 0 0 0 39.66 332.87A93.5 93.5 0 0 0 141.24 437.09A76.5 76.5 0 0 0 293.5 426.5V291H210Z"/><path class="md" fill="#5BC4EE" d="M306.5 73.5A72.5 72.5 0 0 1 448.86 54.11A95.5 95.5 0 0 1 548.21 161.74A108.5 108.5 0 0 1 560.34 332.87A93.5 93.5 0 0 1 458.76 437.09A76.5 76.5 0 1 1 312.51 396.78L390 213H306.5Z"/></g><path fill="#FFFFFF" d="M270.94 156.5 317.3 51.5H346.56L392.98 156.5H362.15L325.87 66.02H337.53L301.26 156.5ZM296.28 136.06 303.93 114.19H355.21L362.91 136.06ZM317.32 42.95 337.31 20.16H365.93L337.59 42.95ZM452.49 158.57Q439.93 158.57 429.34 154.6Q418.76 150.62 410.97 143.3Q403.19 135.97 398.89 125.99Q394.59 116.01 394.59 104Q394.59 91.99 398.89 82.01Q403.19 72.03 411.05 64.7Q418.91 57.38 429.59 53.4Q440.28 49.43 453.1 49.43Q467.86 49.43 479.55 54.35Q491.24 59.27 499.01 68.56L480.03 85.67Q474.66 79.78 468.4 76.86Q462.14 73.93 454.57 73.93Q447.84 73.93 442.3 76.06Q436.76 78.18 432.81 82.17Q428.86 86.16 426.71 91.65Q424.56 97.15 424.56 104Q424.56 110.59 426.71 116.14Q428.86 121.69 432.81 125.7Q436.76 129.71 442.17 131.89Q447.59 134.07 454.22 134.07Q460.87 134.07 467.13 131.88Q473.39 129.69 479.88 124.42L496.56 145.22Q487.48 151.72 475.69 155.15Q463.9 158.57 452.49 158.57ZM496.56 145.22 470.24 141.42V101.76H496.56ZM515.5 156.5V51.5H545.22V156.5ZM566.35 156.5V51.5H596.07V132.96H646.12V156.5ZM657.85 51.5L682.29 51.5L718.87 111.71L718.87 146.17L712.15 146.17L685.21 102.31L685.21 156.5L657.85 156.5Z"/><path fill="#5BC4EE" d="M719.17 112.21L755.19 51.5L779.64 51.5L779.89 156.5L752.53 156.5L752.3 100.92L725.33 146.17L718.87 146.17L718.87 111.71ZM800.95 156.5V51.5H883.18V74.52H830.25V133.48H885.17V156.5ZM828.18 114.28V92.18H876.93V114.28ZM901.75 156.5V51.5H926.19L984.01 121.45H972.47V51.5H1001.57V156.5H977.12L919.3 86.55H930.85V156.5ZM1044.89 156.5V75.04H1012.69V51.5H1106.8V75.04H1074.61V156.5ZM1117.9 156.5V51.5H1200.13V74.52H1147.2V133.48H1202.12V156.5ZM1145.13 114.28V92.18H1193.88V114.28Z"/></svg><p>Lo que necesitas, al alcance de tus manos.</p></div>
+    <div><a href="cotizar.html">Cotizar planos</a><br><a href="articulos.html">Publicar un artículo</a></div>
+    <div><a data-tel href="tel:+593963334582">+593 96 333 4582</a><br><a data-correo href="mailto:info@agilmente.org">info@agilmente.org</a></div>
   </div>
-  <button class="wa-fab" onclick="document.getElementById('waChat').classList.toggle('open')" title="WhatsApp"><svg width="24" height="24" viewBox="0 0 24 24" fill="white"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/></svg></button>
-</div>
-<script>
-
-// === CONFIG LOADER ===
-var API_URL = localStorage.getItem('agilmente_api') || 'https://script.google.com/macros/s/AKfycbzfPJK6EQXuOULVVsv5RRXkoiqzpWYuxgcMQEWybnCIUSPUCoOD6-30_1FqapXRdWIK/exec';
-var SITE_CONFIG = {};
-
-async function loadConfig() {
-  if (!API_URL) return;
-  try {
-    var r = await fetch(API_URL + '?action=getConfig&t=' + Date.now());
-    var d = await r.json();
-    if (d.status === 'ok') { SITE_CONFIG = d.config; applyConfig(); }
-  } catch(e) { console.log('Config load error:', e); }
-}
-
-function C(key, fallback) { return SITE_CONFIG[key] || fallback || ''; }
-
-function sendWA(){var m=document.getElementById('waMsg').value;var p=C('telefono_whatsapp','593963334582');window.open('https://wa.me/'+p+'?text='+encodeURIComponent(m),'_blank');}
-function setWAMsg(){var el=document.getElementById('waMsg');if(el)el.value=C('mensaje_whatsapp','Hola, me interesa conocer más sobre ÁGILMENTE.');}
-window.addEventListener('scroll',()=>document.getElementById('nav').classList.toggle('scrolled',window.scrollY>50));
-document.getElementById('cs').addEventListener('change',function(){var f=document.getElementById('fH'),n=document.getElementById('nH');if(this.value==='Portoviejo'||this.value==='Manta'){f.style.display='block';n.style.display='none';}else if(this.value){f.style.display='none';n.style.display='block';}else{f.style.display='none';n.style.display='none';}});
-
-async function submitForm(formEl, successEl) {
-  var fd = new FormData(formEl); var data = {action:'saveLead'};
-  fd.forEach(function(v,k){if(k==='website_url')return;if(data[k]){data[k]=Array.isArray(data[k])?[...data[k],v]:[data[k],v];}else{data[k]=v;}});
-  if(Array.isArray(data.espacios))data.espacios=data.espacios.join(', ');
-  Object.keys(data).forEach(function(k){if(typeof data[k]==='string')data[k]=data[k].replace(/<[^>]*>/g,'').trim().substring(0,500);});
-  try{
-    if(API_URL){await fetch(API_URL,{method:'POST',mode:'no-cors',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});}
-    formEl.style.display='none';successEl.style.display='block';window.scrollTo({top:0,behavior:'smooth'});
-  }catch(e){alert('Error. Intente de nuevo o contáctenos por WhatsApp.');}
-}
-
-document.getElementById('pForm').addEventListener('submit',function(e){e.preventDefault();if(this.website_url.value)return;var b=document.getElementById('btn');b.disabled=true;b.textContent='ENVIANDO...';submitForm(this,document.getElementById('ok')).catch(()=>{b.disabled=false;b.textContent='ENVIAR SOLICITUD →';});});
-function applyConfig(){setWAMsg();}
-loadConfig();
-</script></body></html>
+  <small>© 2026 Ágilmente. Manabí, Ecuador.</small>
+</footer>
+<script src="app.js?v=e43c2844"></script>
+</body>
+</html>
