@@ -364,6 +364,8 @@ legend{padding:0;margin-bottom:18px;font-size:25px;font-weight:800;letter-spacin
 .lienzo .porton{stroke-width:1.6;stroke-dasharray:9 5}
 .lienzo .entra{fill:var(--celeste);stroke:none}
 .lienzo .corte{stroke-dasharray:4 4;opacity:.7}
+.lienzo .sobre .mu{fill:none;stroke-dasharray:3 4;opacity:.75}
+.lienzo .sobre .sube{stroke-dasharray:5 4;opacity:.75}
 .lienzo .sube{stroke:var(--celeste);stroke-width:2}
 .lienzo .arranca{fill:var(--celeste);stroke:none}
 .lienzo .volado{stroke:var(--amarillo);stroke-width:1.4;stroke-dasharray:6 5}
@@ -578,12 +580,18 @@ fieldset.tramo+fieldset.tramo{margin-top:0}
 /* Los ambientes de cada planta: un contador por tipo de cuarto y cuánto se lleva ocupado */
 .ajustes{display:block}
 .ajustes>summary{display:none}
-.pide{display:grid;gap:2px;margin-top:-6px}
+.pide{display:grid;grid-auto-rows:max-content;gap:2px;margin-top:-6px}
 .pide li{display:grid;grid-template-columns:30px minmax(0,1fr) auto;align-items:center;gap:12px;min-height:52px;border-bottom:1px solid var(--hielo)}
 .pide svg{width:29px;height:26px;fill:none;stroke:var(--linea);stroke-width:1.6;stroke-linejoin:round;stroke-linecap:round}
 .pide svg *{vector-effect:non-scaling-stroke}
 .pide .hay svg{stroke:var(--marino)}
 .pide .que{font-size:16px;font-weight:600;line-height:1.2;color:var(--texto)}
+.anclas{grid-column:1/-1;display:grid;gap:12px}
+.anclas:not(:empty){padding:4px 0 10px}
+.anclas>div{display:grid;grid-template-columns:1fr 1fr 1.1fr;gap:6px}
+.anclas span{grid-column:1/-1;font-size:13.5px;letter-spacing:-.01em;font-weight:600;line-height:1.2;color:var(--texto)}
+.anclas button{min-height:46px;padding:4px 6px;text-wrap:balance;border:1.5px solid var(--linea);border-radius:12px;background:#fff;color:var(--marino);font:700 13px/1.15 Montserrat,"Segoe UI",sans-serif;cursor:pointer}
+.anclas button[aria-pressed=true]{border-color:var(--marino);background:var(--marino);color:#fff}
 .pide .hay .que{font-weight:700;color:var(--noche)}
 .pide small{display:block;font-size:13.5px;font-weight:700;color:#8A5A00}
 .pide small:empty{display:none}
@@ -837,3 +845,36 @@ fieldset.tramo+fieldset.tramo{margin-top:0}
 @keyframes gira{to{rotate:360deg}}
 @keyframes asoma{from{opacity:0;transform:translateY(10px)}}
 @keyframes sube{from{opacity:0;transform:translateY(12px)}}
+.lienzo .sobre .punta{stroke-dasharray:none;opacity:1}
+.lienzo .bajo_{pointer-events:none}
+.junta{display:grid;gap:7px}
+/* Datos en el celular: letra más chica, que crece y se encoge con la pantalla. Lo que se escribe no baja de 16px: con menos, el teléfono acerca la página. */
+@media(max-width:999px),(max-height:520px){
+  .taller{--t1:clamp(15px,4.4vmin,18px);--t2:clamp(12.5px,3.6vmin,14.5px);--t3:clamp(11.5px,3.3vmin,13px)}
+  .panel h2,#pregunta h2{font-size:var(--t1)}
+  .panel p,.panel .nota,.ayuda,.medidor p{font-size:var(--t2)}
+  .lote-m .dato label,.lote-m legend,.dato label,.tramo legend,.panel .medida>span,.debajo .tit,.guarda label{margin-bottom:3px;font-size:var(--t3)}
+  .dato input,.medida input,.lote-m .dato input,.cuatro.dos .dato input{min-height:44px;font-size:16px;font-weight:700}
+  .seg span,.cuantas .seg span{min-height:40px;font-size:var(--t2)}
+  .ajustes>summary{padding-block:7px;font-size:var(--t2)}
+  .ajustes>summary span{font-size:var(--t3)}
+  .panel .btn,.sec{font-size:clamp(14px,4vmin,16px)}
+  .sigue .btn{min-height:46px}
+  .pide li{grid-template-columns:24px minmax(0,1fr) auto;gap:10px;min-height:46px}
+  .pide svg{width:23px;height:21px}
+  .pide .que{font-size:var(--t2)}
+  .pide small,.anclas span{font-size:var(--t3)}
+  .cuenta{grid-template-columns:44px 26px 44px}
+  .cuenta output{font-size:clamp(14px,4vmin,16px)}
+  .cuenta button{height:42px;font-size:19px}
+  .anclas{gap:9px}
+  .anclas button{min-height:44px;font-size:clamp(11.5px,3.2vmin,13px)}
+  #enPlanta button{min-height:40px;font-size:var(--t2)}
+  .opciones span{min-width:86px;font-size:var(--t2)}
+  .avisos li,.avisos button,.tostada,.tostada button,.pista,.mesa .pista:not([hidden]){font-size:var(--t2)}
+}
+@media(max-width:559px),(max-width:999px) and (min-height:521px){
+  .mesa:is([data-paso="1"],[data-paso="1.5"],[data-paso="4"]) .panel>[data-p]{gap:10px;padding-top:13px}
+  .mesa[data-paso="1.5"] .panel{height:58%;max-height:58%}
+  .mesa[data-paso="1.5"] .panel>[data-p]{padding-top:7px;gap:7px}
+}
