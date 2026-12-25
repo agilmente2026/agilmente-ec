@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="es-EC">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Estudio de voz | Ágilmente</title>
+<meta name="theme-color" content="#ffffff">
+<link rel="icon" href="favicon.svg" type="image/svg+xml"><link rel="icon" href="favicon.ico" sizes="48x48"><link rel="apple-touch-icon" href="favicon.png">
+<link rel="preload" href="assets/montserrat.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="estilos.css?v=f53d758b">
+<style>
+/* Solo esta página */
+.estudio{padding:clamp(24px,4vw,52px) var(--m) clamp(48px,7vw,90px)}
+.estudio>div{max-width:820px;margin:auto}
+.estudio h1{font-size:clamp(31px,4.4vw,50px);color:var(--marino)}
+.estudio h2{font-size:clamp(25px,3.2vw,36px);color:var(--marino)}
+.estudio [hidden]{display:none!important}
+.estudio .bajada{margin-top:14px;color:var(--texto);max-width:38em}
+.preparar{margin:26px 0 30px;padding:0;display:grid;gap:12px}
+.preparar li{padding-left:18px;border-left:4px solid var(--celeste)}
+.acepto{display:flex;gap:14px;align-items:flex-start;margin:4px 0 24px;cursor:pointer}
+.acepto input{width:24px;height:24px;margin:2px 0 0;flex:none;accent-color:var(--marino)}
+.linea{display:flex;align-items:center;justify-content:space-between;gap:14px;font-weight:700}
+.linea span:last-child{color:var(--texto);font-variant-numeric:tabular-nums}
+.avance{height:6px;border-radius:3px;background:var(--bruma);margin:10px 0 18px;overflow:hidden}
+.avance i{display:block;height:100%;width:100%;background:var(--marino);transform-origin:0 0;transform:scaleX(0);transition:transform .3s}
+.atril{background:var(--rejilla),var(--marino);color:#fff;border-radius:18px;padding:clamp(22px,4vw,44px);--foco:var(--celeste)}
+.atril .tono{color:var(--celeste);font-weight:700;margin-bottom:16px}
+.atril .leer{font-size:clamp(22px,3.1vw,33px);font-weight:700;line-height:1.42;letter-spacing:-.01em;min-height:5.6em}
+.vumetro{display:flex;align-items:center;gap:14px;margin-top:24px;min-height:28px}
+.vumetro .riel{flex:1;height:10px;border-radius:5px;background:rgba(255,255,255,.18);overflow:hidden}
+.vumetro .riel i{display:block;height:100%;background:var(--celeste);transform-origin:0 0;transform:scaleX(0)}
+.vumetro output{font-weight:700;font-variant-numeric:tabular-nums;min-width:3.4em;text-align:right}
+.mandos{display:flex;flex-wrap:wrap;gap:12px;margin-top:20px}
+.mandos .btn[disabled]{opacity:.5;cursor:default}
+.btn.claro{background:var(--hielo);color:var(--marino)}
+.btn.claro:hover{background:var(--bruma)}
+.btn.grabando{background:#C62839}
+.btn.grabando:hover{background:#A61F2F}
+.dicho{margin-top:18px;padding:16px 18px;border-radius:13px;background:var(--hielo)}
+.dicho.mal{background:#FFF3CF}
+.dicho b{font-weight:800}
+.dicho audio{width:100%;margin-top:12px;display:block}
+.lista{margin:22px 0;border-top:1px solid var(--linea)}
+.lista li{display:flex;align-items:center;gap:14px;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--linea)}
+.lista small{display:block;font-size:15px;color:var(--texto)}
+.lista button,.suelto{min-height:44px;padding:8px 0;border:0;background:none;color:var(--marino);font:700 16px Montserrat,"Segoe UI",sans-serif;text-decoration:underline;text-underline-offset:5px;cursor:pointer}
+.luego{margin:34px 0 0;display:grid;gap:14px;counter-reset:p}
+.luego li{counter-increment:p;display:grid;grid-template-columns:34px 1fr;gap:12px}
+.luego li::before{content:counter(p);display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:var(--celeste);font-weight:800}
+.error{margin:18px 0 0;padding:16px 18px;border-radius:13px;background:#FFF3CF;font-weight:700}
+@media(max-width:600px){.mandos .btn{flex:1 1 100%}#p-grabar .mandos{position:sticky;bottom:0;z-index:5;margin-inline:-6px;padding:10px 6px max(12px,env(safe-area-inset-bottom));background:#fff}}
+@media(prefers-reduced-motion:reduce){.avance i{transition:none}}
+</style>
+</head>
+<body>
+<a class="saltar" href="#contenido">Ir al contenido</a>
+<header class="barra">
+  <a class="logo" href="index.html" aria-label="Ágilmente, inicio"><svg viewBox="0 0 1206.14 200" role="img" aria-label="Ágilmente"><g transform="scale(0.39841)"><path class="mi" fill="#1C3472" d="M288.06 101.06A72.5 72.5 0 1 0 151.14 54.11A95.5 95.5 0 0 0 51.79 161.74A108.5 108.5 0 0 0 39.66 332.87A93.5 93.5 0 0 0 141.24 437.09A76.5 76.5 0 0 0 293.5 426.5V291H210Z"/><path class="md" fill="#5BC4EE" d="M306.5 73.5A72.5 72.5 0 0 1 448.86 54.11A95.5 95.5 0 0 1 548.21 161.74A108.5 108.5 0 0 1 560.34 332.87A93.5 93.5 0 0 1 458.76 437.09A76.5 76.5 0 1 1 312.51 396.78L390 213H306.5Z"/></g><path fill="#1C3472" d="M270.94 156.5 317.3 51.5H346.56L392.98 156.5H362.15L325.87 66.02H337.53L301.26 156.5ZM296.28 136.06 303.93 114.19H355.21L362.91 136.06ZM317.32 42.95 337.31 20.16H365.93L337.59 42.95ZM452.49 158.57Q439.93 158.57 429.34 154.6Q418.76 150.62 410.97 143.3Q403.19 135.97 398.89 125.99Q394.59 116.01 394.59 104Q394.59 91.99 398.89 82.01Q403.19 72.03 411.05 64.7Q418.91 57.38 429.59 53.4Q440.28 49.43 453.1 49.43Q467.86 49.43 479.55 54.35Q491.24 59.27 499.01 68.56L480.03 85.67Q474.66 79.78 468.4 76.86Q462.14 73.93 454.57 73.93Q447.84 73.93 442.3 76.06Q436.76 78.18 432.81 82.17Q428.86 86.16 426.71 91.65Q424.56 97.15 424.56 104Q424.56 110.59 426.71 116.14Q428.86 121.69 432.81 125.7Q436.76 129.71 442.17 131.89Q447.59 134.07 454.22 134.07Q460.87 134.07 467.13 131.88Q473.39 129.69 479.88 124.42L496.56 145.22Q487.48 151.72 475.69 155.15Q463.9 158.57 452.49 158.57ZM496.56 145.22 470.24 141.42V101.76H496.56ZM515.5 156.5V51.5H545.22V156.5ZM566.35 156.5V51.5H596.07V132.96H646.12V156.5ZM657.85 51.5L682.29 51.5L718.87 111.71L718.87 146.17L712.15 146.17L685.21 102.31L685.21 156.5L657.85 156.5Z"/><path fill="#5BC4EE" d="M719.17 112.21L755.19 51.5L779.64 51.5L779.89 156.5L752.53 156.5L752.3 100.92L725.33 146.17L718.87 146.17L718.87 111.71ZM800.95 156.5V51.5H883.18V74.52H830.25V133.48H885.17V156.5ZM828.18 114.28V92.18H876.93V114.28ZM901.75 156.5V51.5H926.19L984.01 121.45H972.47V51.5H1001.57V156.5H977.12L919.3 86.55H930.85V156.5ZM1044.89 156.5V75.04H1012.69V51.5H1106.8V75.04H1074.61V156.5ZM1117.9 156.5V51.5H1200.13V74.52H1147.2V133.48H1202.12V156.5ZM1145.13 114.28V92.18H1193.88V114.28Z"/></svg></a>
+  <nav aria-label="Principal"><a href="index.html#planos">Planos</a><a href="index.html#disena">Diseña tu casa</a><a href="index.html#articulos">Artículos</a><a href="index.html#pasos">Cómo trabajamos</a><a class="btn" href="cotizar.html">Cotizar</a></nav>
+</header>
+<main class="estudio" id="contenido"><div>
+
+  <section id="p-inicio">
+    <h1>Graba tu voz para narrar videos</h1>
+    <p class="bajada">Vas a leer diez textos cortos, de dos a tres minutos en total. Con eso se crea una voz que suena como tú y narra los guiones que escribas.</p>
+    <ul class="preparar">
+      <li>Busca un cuarto con cortinas, cama o ropa. Los cuartos vacíos hacen eco.</li>
+      <li>Apaga ventilador, aire y música, y silencia el celular.</li>
+      <li>Pon el micrófono a un palmo de la boca y no lo muevas en toda la sesión.</li>
+      <li>Habla como en un video: así como leas, va a narrar.</li>
+    </ul>
+    <form id="f-inicio">
+      <div class="c"><label for="nombre">Tu nombre completo</label><input id="nombre" required autocomplete="name" maxlength="80"></div>
+      <label class="acepto"><input type="checkbox" id="acepto" required><span>La voz que voy a grabar es la mía y acepto que se use para crear una voz artificial. Las grabaciones se quedan en este equipo hasta que yo las descargue.</span></label>
+      <button class="btn" type="submit">Probar el micrófono</button>
+    </form>
+    <p class="error" id="e-inicio" role="alert" hidden></p>
+  </section>
+
+  <section id="p-silencio" hidden>
+    <h2 tabindex="-1">Quédate en silencio cuatro segundos</h2>
+    <p class="bajada">Así medimos cuánto ruido hay en el cuarto.</p>
+    <div class="avance" style="margin-top:26px"><i id="b-silencio"></i></div>
+    <div class="dicho" id="r-silencio" role="status" hidden></div>
+    <div class="mandos" id="m-silencio" hidden><button class="btn" id="s-seguir">Empezar a grabar</button><button class="btn claro" id="s-otra">Medir otra vez</button></div>
+  </section>
+
+  <section id="p-grabar" hidden>
+    <h2 class="oculto" tabindex="-1" id="t-grabar">Grabación</h2>
+    <div class="linea"><span id="g-cual"></span><span id="g-total"></span></div>
+    <div class="avance"><i id="b-avance"></i></div>
+    <div class="atril"><p class="tono" id="g-tono"></p><p class="leer" id="g-texto"></p>
+      <div class="vumetro"><div class="riel"><i id="b-nivel"></i></div><output id="g-reloj">0:00</output></div></div>
+    <div class="dicho" id="g-dicho" role="status" hidden></div>
+    <div class="mandos"><button class="btn" id="g-boton">Grabar</button><button class="btn claro" id="g-otra" hidden>Repetir</button><button class="btn claro" id="g-lista" hidden>Volver a la lista</button></div>
+    <p class="error" id="e-grabar" role="alert" hidden></p>
+  </section>
+
+  <section id="p-final" hidden>
+    <h2 tabindex="-1">Tu voz está grabada</h2>
+    <p class="bajada" id="f-resumen"></p>
+    <div class="mandos"><button class="btn" id="f-bajar">Descargar mi voz</button></div>
+    <ol class="luego">
+      <li><span>Descarga el archivo <b>.zip</b> con tus grabaciones. No lo publiques: quien lo tenga puede imitar tu voz.</span></li>
+      <li><span>Abre el <a href="https://colab.research.google.com/github/agilmente2026/agilmente-ec/blob/main/voz/narrador.ipynb" target="_blank" rel="noopener">narrador en Google Colab</a>, gratis con una cuenta de Google.</span></li>
+      <li><span>Sube el .zip, pega el guion de tu video y descarga la narración con sus subtítulos.</span></li>
+    </ol>
+    <h3 style="margin-top:38px">Tus grabaciones</h3>
+    <ul class="lista" id="f-lista"></ul>
+    <button class="suelto" id="f-borrar">Borrar todo de este equipo</button>
+    <div class="dicho mal" id="f-seguro" hidden><p>Se borran todas las grabaciones de este equipo y no se pueden recuperar.</p><div class="mandos"><button class="btn" id="f-si">Sí, borrar</button><button class="btn claro" id="f-no">Conservarlas</button></div></div>
+  </section>
+
+</div></main>
+<footer class="pie">
+  <div class="rej">
+    <div><svg viewBox="0 0 1206.14 200" role="img" aria-label="Ágilmente"><g transform="scale(0.39841)"><path class="mi" fill="#FFFFFF" d="M288.06 101.06A72.5 72.5 0 1 0 151.14 54.11A95.5 95.5 0 0 0 51.79 161.74A108.5 108.5 0 0 0 39.66 332.87A93.5 93.5 0 0 0 141.24 437.09A76.5 76.5 0 0 0 293.5 426.5V291H210Z"/><path class="md" fill="#5BC4EE" d="M306.5 73.5A72.5 72.5 0 0 1 448.86 54.11A95.5 95.5 0 0 1 548.21 161.74A108.5 108.5 0 0 1 560.34 332.87A93.5 93.5 0 0 1 458.76 437.09A76.5 76.5 0 1 1 312.51 396.78L390 213H306.5Z"/></g><path fill="#FFFFFF" d="M270.94 156.5 317.3 51.5H346.56L392.98 156.5H362.15L325.87 66.02H337.53L301.26 156.5ZM296.28 136.06 303.93 114.19H355.21L362.91 136.06ZM317.32 42.95 337.31 20.16H365.93L337.59 42.95ZM452.49 158.57Q439.93 158.57 429.34 154.6Q418.76 150.62 410.97 143.3Q403.19 135.97 398.89 125.99Q394.59 116.01 394.59 104Q394.59 91.99 398.89 82.01Q403.19 72.03 411.05 64.7Q418.91 57.38 429.59 53.4Q440.28 49.43 453.1 49.43Q467.86 49.43 479.55 54.35Q491.24 59.27 499.01 68.56L480.03 85.67Q474.66 79.78 468.4 76.86Q462.14 73.93 454.57 73.93Q447.84 73.93 442.3 76.06Q436.76 78.18 432.81 82.17Q428.86 86.16 426.71 91.65Q424.56 97.15 424.56 104Q424.56 110.59 426.71 116.14Q428.86 121.69 432.81 125.7Q436.76 129.71 442.17 131.89Q447.59 134.07 454.22 134.07Q460.87 134.07 467.13 131.88Q473.39 129.69 479.88 124.42L496.56 145.22Q487.48 151.72 475.69 155.15Q463.9 158.57 452.49 158.57ZM496.56 145.22 470.24 141.42V101.76H496.56ZM515.5 156.5V51.5H545.22V156.5ZM566.35 156.5V51.5H596.07V132.96H646.12V156.5ZM657.85 51.5L682.29 51.5L718.87 111.71L718.87 146.17L712.15 146.17L685.21 102.31L685.21 156.5L657.85 156.5Z"/><path fill="#5BC4EE" d="M719.17 112.21L755.19 51.5L779.64 51.5L779.89 156.5L752.53 156.5L752.3 100.92L725.33 146.17L718.87 146.17L718.87 111.71ZM800.95 156.5V51.5H883.18V74.52H830.25V133.48H885.17V156.5ZM828.18 114.28V92.18H876.93V114.28ZM901.75 156.5V51.5H926.19L984.01 121.45H972.47V51.5H1001.57V156.5H977.12L919.3 86.55H930.85V156.5ZM1044.89 156.5V75.04H1012.69V51.5H1106.8V75.04H1074.61V156.5ZM1117.9 156.5V51.5H1200.13V74.52H1147.2V133.48H1202.12V156.5ZM1145.13 114.28V92.18H1193.88V114.28Z"/></svg><p>Lo que necesitas, al alcance de tus manos.</p></div>
+    <div><a href="cotizar.html">Cotizar planos</a><br><a href="articulos.html">Publicar un artículo</a></div>
+    <div><a data-tel href="tel:+593963334582">+593 96 333 4582</a><br><a data-correo href="mailto:info@agilmente.org">info@agilmente.org</a></div>
+  </div>
+  <small>© 2026 Ágilmente. Manabí, Ecuador.</small>
+</footer>
+<script src="app.js?v=e43c2844"></script>
+<script src="voz.js?v=690e8732"></script>
+</body>
+</html>
