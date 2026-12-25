@@ -878,3 +878,10 @@ fieldset.tramo+fieldset.tramo{margin-top:0}
   .mesa[data-paso="1.5"] .panel{height:58%;max-height:58%}
   .mesa[data-paso="1.5"] .panel>[data-p]{padding-top:7px;gap:7px}
 }
+.lienzo .col.mala{fill:var(--amarillo);stroke-width:2}
+.mesa[data-paso="2"] .lienzo .col{pointer-events:none}
+.plano-vivo .lienzo{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.herr.cols{left:auto;right:14px;top:226px}
+.herr.cols[hidden]{display:none}
+.herr.cols button[aria-pressed=true]{background:var(--celeste);color:var(--noche)}
+@media(max-width:999px),(max-height:520px){.herr.cols{right:10px;top:calc(var(--arriba) + 54px)}.herr.cols button{width:46px}.herr.cols:not([hidden])~.herr.der,.plano-vivo:has(.herr.cols:not([hidden])) .herr.der{top:calc(var(--arriba) + 106px)}.plano-vivo:has(.herr.cols:not([hidden])) .pista{max-width:calc(100% - 132px)}}

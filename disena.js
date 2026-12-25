@@ -33,8 +33,11 @@ function tapados() {
 function visible() { const [t, r, a, l] = tapas; return { x0: vista.x + l * u, y0: vista.y + t * u, x1: vista.x + vista.w - r * u, y1: vista.y + vista.h - a * u }; }
 
 /* ---------- El diseño ---------- */
+let verCol = true, malas = [];                                 // columnas a la vista mientras se arreglan los ambientes; aparecen cuando ya se definieron
+const conCol = () => paso === 2 && verCol && !!S.e;
 function deduce() {
-  z = P.zona(S); G = paso >= 3 && P.plantas(S)[0].length ? P.columnas(S) : null; V = P.vanos(S, G ? G.K : []); N = P.nombres(S); gran = P.principal(S); avisos = P.revisa(S, V);
+  z = P.zona(S); G = (paso >= 3 || conCol()) && P.plantas(S)[0].length ? P.columnas(S) : null; V = P.vanos(S, G ? G.K : []); N = P.nombres(S); gran = P.principal(S); avisos = P.revisa(S, V); malas = paso === 2 && G ? P.estorban(S, G, V) : [];
+  for (const m of malas) avisos.push({ k: 'col', id: m.id, m: `${N[m.id].n}: le queda una columna en medio. ${m.lado ? `Lleva hasta ella la pared ${m.lado} (${M(m.d)} m) o muévela` : 'No hay sitio para llevar una pared hasta ella: muévela'} en Columnas.` });
   lejos = paso === 2 && S.np > 1 ? P.plantas(S).map((_, k) => k === S.k ? 0 : P.revisa(P.enPlanta(S, k)).filter(a => a.id).length) : [];
 }
 function pon(D, o = {}) {                                      // cambia el diseño. o.sin: sin historial; o.anima: deslizar lo que se movió
@@ -98,16 +101,16 @@ function cambiaPlantas(np) {
 /* Nombres para el plano: al cuarto al que no se puede entrar se le ve escrito. */
 const conFalta = (D, V_, N_) => { const L = P.sinPaso(D, V_); if (!L.length) return N_; N_ = { ...N_ }; for (const r of L) N_[r.id] = { ...N_[r.id], falta: 'Sin entrada' }; return N_; };
 function pinta(ejes) {                                         // ejes: solo paredes y columnas, mientras se arrastra un eje
-  P.usa(S); if (paso === 4 && S.np > 1 && P.plantas(S)[0].length) return pintaTodas(); const viva = paso === 2, lleva = gesto?.k === 'cuarto' && gesto.id, act = document.activeElement, foco = act?.closest?.('.cuarto')?.dataset.id, fe = act?.dataset?.eje, fn = act?.dataset?.nudo;
+  P.usa(S); if (paso === 4 && S.np > 1 && P.plantas(S)[0].length) return pintaTodas(); const viva = paso === 2, lleva = gesto?.k === 'cuarto' && gesto.id, va = id => lleva && (id === lleva || id === gesto.dos), act = document.activeElement, foco = act?.closest?.('.cuarto')?.dataset.id, fe = act?.dataset?.eje, fn = act?.dataset?.nudo;
   if (!ejes) {
     rayas.setAttribute('patternTransform', `scale(${u}) rotate(45)`);
     g.L.innerHTML = P.pintaLote(S, u, paso > 1) + (paso === 1 ? P.pintaCotas(S, u) : ''); g.H.setAttribute('transform', `translate(${z.x} ${z.y})`); g.B.innerHTML = modo === 'm' ? '' : P.pintaAbajo(S);
-    const NF = paso > 1 && !gesto ? conFalta(S, V, N) : N; g.C.innerHTML = S.c.map(r => P.pintaCuarto(r, NF, V, u, r.id === gran, { S, clase: [lleva === r.id ? 'destino' : '', NF[r.id].falta ? 'falta' : '', sel?.k === 'c' && sel.id === r.id ? 'sel' : '', modo === 'm' && amoblando !== r.id ? 'apaga' : ''].join(' ').trim(), sinMuebles: lleva === r.id, sinRotulo: lleva === r.id || (modo === 'm' && amoblando === r.id),
+    const NF = paso > 1 && !gesto ? conFalta(S, V, N) : N; g.C.innerHTML = S.c.map(r => P.pintaCuarto(r, NF, V, u, r.id === gran, { S, clase: [va(r.id) ? 'destino' : '', NF[r.id].falta ? 'falta' : '', sel?.k === 'c' && sel.id === r.id ? 'sel' : '', modo === 'm' && amoblando !== r.id ? 'apaga' : ''].join(' ').trim(), sinMuebles: va(r.id), sinRotulo: va(r.id) || (modo === 'm' && amoblando === r.id),
       attr: viva ? ` tabindex="0" role="button" aria-pressed="${sel?.k === 'c' && sel.id === r.id}" aria-label="${N[r.id].n}, ${M(V.int.get(r.id).w)} por ${M(V.int.get(r.id).h)} metros${NF[r.id].falta ? ', sin entrada' : ''}"` : '' })).join('');
   }
   if (!ejes) g.T.innerHTML = paso === 1 ? jaladores() : '';
   g.M.innerHTML = P.pintaMuros(S, V) + (viva && !modo ? V.map((v, i) => v.bajo ? '' : `<path class="toca" data-v="${i}" d="${v.e ? `M${v.a} ${v.c}H${v.b}` : `M${v.c} ${v.a}V${v.b}`}"/>`).join('') : ''); g.M.setAttribute('class', modo === 'm' ? 'apaga' : modo ? 'ponvano' : '');
-  g.E.innerHTML = G ? P.pintaEjes(G, u, { edita: paso === 3, solo: paso === 4, sel: sel && /[en]/.test(sel.k) ? sel : null }) : ''; g.S.innerHTML = lleva ? '' : seleccion();
+  g.E.innerHTML = G ? P.pintaEjes(G, u, { edita: paso === 3, solo: paso === 4 || paso === 2, mal: malas, sel: sel && /[en]/.test(sel.k) ? sel : null }) : ''; g.S.innerHTML = lleva ? '' : seleccion();
   if (foco) $(`.cuarto[data-id="${foco}"]`, g.C)?.focus({ preventScroll: true }); else if (fe) $(`[data-eje="${fe}"]`, g.E)?.focus({ preventScroll: true }); else if (fn) $(`[data-nudo="${fn}"]`, g.E)?.focus({ preventScroll: true });
 }
 /* Último paso: todas las plantas, una al lado de otra. */
@@ -184,15 +187,16 @@ svg.addEventListener('pointerdown', e => {
   if (dedos.size === 2) { suelta(true); const [a, b] = [...dedos.values()]; gesto = { k: 'pellizco', d: Math.hypot(a.px - b.px, a.py - b.py), u, v: { ...vista }, cx: (a.px + b.px) / 2, cy: (a.py + b.py) / 2 }; aparta(true); return; }
   if (dedos.size > 2) return; const t = e.target, de = s => t.closest(s), m = de('[data-m]'), v = de('[data-v]'), q = de('[data-mu]'), c = de('.cuarto'), x = de('[data-eje]'), n = de('[data-nudo]');
   gesto = { k: 'toque', p, cerro, dedo: e.pointerType !== 'mouse', v0: { ...vista }, obj: paso === 1 ? (de('[data-lado]') ? { k: 'lado', l: de('[data-lado]').dataset.lado } : de('[data-lote]') ? { k: 'lote', l: de('[data-lote]').dataset.lote } : de('[data-campo]') ? { k: 'campo', id: de('[data-campo]').dataset.campo } : null) : paso === 3 ? (n ? { k: 'nudo', ij: pares(n.dataset.nudo) } : x ? { k: 'eje', ei: pares(x.dataset.eje) } : null) : paso !== 2 ? null : m ? { k: 'pared', m: pares(m.dataset.m) } : q ? { k: 'mueble', i: +q.dataset.mu } : v ? { k: 'vano', v: V[+v.dataset.v] } : c && modo !== 'm' ? { k: 'cuarto', id: +c.dataset.id } : null };
+  if (gesto.obj?.k === 'cuarto' && !modo) { const q = gesto; q.sosten = setTimeout(() => { if (gesto !== q || q.k !== 'toque') return; q.sosten = 0; q.lista = 1; empieza(); }, q.dedo ? 320 : 220); }   // tocar elige y deja cambiar medidas; mantener presionado, mover
 });
 svg.addEventListener('pointermove', e => {
   if (!dedos.has(e.pointerId) || !gesto) return; const p = punto(e); dedos.set(e.pointerId, p);
   if (gesto.k === 'pellizco') { if (dedos.size < 2) return; const [a, b] = [...dedos.values()], d = Math.max(20, Math.hypot(a.px - b.px, a.py - b.py)), cx = (a.px + b.px) / 2, cy = (a.py + b.py) / 2, n = tope(gesto.u * gesto.d / d, .22, Math.max(S.a, S.b) * 2.2 / Math.min(cw, ch)); vista = { x: gesto.v.x + gesto.cx * gesto.u - cx * n, y: gesto.v.y + gesto.cy * gesto.u - cy * n, w: cw * n, h: ch * n }; u = n; aMano = true; centro_(); return caja(vista); }
-  if (gesto.k === 'toque') { if (Math.hypot(p.px - gesto.p.px, p.py - gesto.p.py) < (e.pointerType === 'mouse' ? 4 : 8)) return; empieza(); }
+  if (gesto.k === 'toque') { if (Math.hypot(p.px - gesto.p.px, p.py - gesto.p.py) < (e.pointerType === 'mouse' ? 4 : 8)) return; if (gesto.sosten) { clearTimeout(gesto.sosten); gesto.sosten = 0; gesto.obj = null; if (!vistas.z) { vistas.z = 1; setTimeout(() => pista('x', 'Mantén presionado un cuarto para moverlo', 3200), 0); } } empieza(); }
   gesto.q = p; if (!gesto.rAF) gesto.rAF = requestAnimationFrame(() => { if (gesto) { gesto.rAF = 0; arrastra(gesto.q); orilla(); } });
 });
 const fin = e => { if (!dedos.delete(e.pointerId)) return; if (gesto?.k === 'pellizco') { if (!dedos.size) { gesto = null; aparta(false); pinta(); } return; } if (!dedos.size) suelta(e.type === 'pointercancel'); };
-svg.addEventListener('pointerup', fin); svg.addEventListener('pointercancel', fin);
+svg.addEventListener('contextmenu', e => { if (paso > 1) e.preventDefault(); }); svg.addEventListener('pointerup', fin); svg.addEventListener('pointercancel', fin);
 svg.addEventListener('wheel', e => { e.preventDefault(); if (gesto) return; const p = punto(e); acerca(Math.exp(tope(e.deltaY, -120, 120) * (e.ctrlKey ? .01 : .0022)), p.px, p.py, false); clearTimeout(svg._t); svg._t = setTimeout(pinta, 90); }, { passive: false });
 svg.addEventListener('dblclick', e => { if (!e.target.closest('.cuarto,[data-v],[data-mu],[data-eje],[data-nudo]')) encuadra(true); });
 
@@ -214,10 +218,9 @@ const aparta = si => clase('moviendo', si && flotante());
 function empieza() {
   const o = gesto.obj, p = gesto.p; gesto.base = S; esconde(); aparta(true);
   if (!o || o.k === 'campo' || (modo && modo !== 'm')) return gesto.k = 'paseo';
-  if (o.k === 'cuarto' && gesto.dedo && u < u0 * .8 && !(sel?.k === 'c' && sel.id === o.id)) { if (!vistas.z) { vistas.z = 1; pista('x', 'Toca el cuarto y luego arrástralo', 3200); } return gesto.k = 'paseo'; }   // de cerca, un dedo pasea el plano; el cuarto elegido sí se mueve
   if (o.k === 'lado' || o.k === 'lote') { mesa.classList.add('midiendo'); vibra(8); return Object.assign(gesto, { k: o.k, l: o.l, z: { ...z } }); }
   guarda(); pinta(); if (gesto.dedo) vibra(8);
-  if (o.k === 'cuarto') { const r = cuarto(o.id); Object.assign(gesto, { k: 'cuarto', id: r.id, r, dx: p.x - r.x, dy: p.y - r.y, clave: null }); sel = { k: 'c', id: r.id }; g.F.innerHTML = `<rect class="sombra" x="${r.x + 10}" y="${r.y + 14}" width="${r.w}" height="${r.h}"/>` + P.pintaCuarto(r, N, V, u, r.id === gran, { S, clase: 'fantasma' }) + `<rect class="borde" x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}"/>`; mesa.classList.add('lleva'); pinta(); }
+  if (o.k === 'cuarto') { const r = cuarto(o.id); const dos = P.pareja(S, r.id), J = dos ? P.marco([r, dos]) : r; Object.assign(gesto, { k: 'cuarto', id: r.id, dos: dos?.id, r, dx: p.x - r.x, dy: p.y - r.y, clave: null }); sel = { k: 'c', id: r.id }; g.F.innerHTML = `<rect class="sombra" x="${J.x + 10}" y="${J.y + 14}" width="${J.w}" height="${J.h}"/>` + P.pintaCuarto(r, N, V, u, r.id === gran, { S, clase: 'fantasma' }) + (dos ? P.pintaCuarto(dos, N, V, u, false, { S, clase: 'fantasma' }) : '') + `<rect class="borde" x="${J.x}" y="${J.y}" width="${J.w}" height="${J.h}"/>`; mesa.classList.add('lleva'); pinta(); }
   else if (o.k === 'pared') { const r = cuarto(sel.id), [e, l] = o.m, c = e ? (l ? r.y + r.h : r.y) : (l ? r.x + r.w : r.x); Object.assign(gesto, { k: 'pared', id: r.id, e, l, c0: c, d: c - (e ? p.y : p.x) }); }
   else if (o.k === 'vano') { const v = o.v, base = P.quitaVano(S, V, v), r = cuarto(v.de), q = P.deCuarto(r, v); Object.assign(gesto, { k: 'vano', v, b: base, Vb: P.vanos(base), l: v.b - v.a, h: q.h, dx: (v.e ? (v.a + v.b) / 2 : v.c) - p.x, dy: (v.e ? v.c : (v.a + v.b) / 2) - p.y }); }
   else if (o.k === 'mueble') { const r = cuarto(amoblando), I = V.int.get(r.id), L = P.amuebla(r, V, r.id === gran), h = P.huella(L[o.i]); sel = { k: 'm', id: r.id, i: o.i }; Object.assign(gesto, { k: 'mueble', r, I, L, i: o.i, dx: I.x + h.x + h.w / 2 - p.x, dy: I.y + h.y + h.h / 2 - p.y }); }
@@ -238,7 +241,7 @@ function arrastra(p) {
   const q = gesto; if (q.k === 'lado' || q.k === 'lote') return mideLote(q, p); if (q.k === 'paseo') { vista = { ...vista, x: q.v0.x - (p.px - q.p.px) * u, y: q.v0.y - (p.py - q.p.py) * u }; aMano = true; centro_(); return caja(vista); }
   if (q.k === 'cuarto') {
     const x = p.x - q.dx, y = p.y - q.dy; g.F.setAttribute('transform', `translate(${x - q.r.x} ${y - q.r.y})`);
-    const en = q.base.c.find(c => c.id !== q.id && p.x > c.x && p.x < c.x + c.w && p.y > c.y && p.y < c.y + c.h), s = P.suelta(q.base, q.id, x, y, en?.id), k = s ? clave(s.S) : ''; if (!s && !q.dicho && q.r.t === 'recibidor') { q.dicho = 1; avisa('El recibidor va siempre en la fachada de adelante.'); } if (k === q.clave) return;
+    const en = q.base.c.find(c => c.id !== q.id && c.id !== q.dos && p.x > c.x && p.x < c.x + c.w && p.y > c.y && p.y < c.y + c.h), s = P.suelta(q.base, q.id, x, y, en?.id), k = s ? clave(s.S) : ''; if (!s && !q.dicho && q.r.t === 'recibidor') { q.dicho = 1; avisa('El recibidor va siempre en la fachada de adelante.'); } if (k === q.clave) return;
     if (s?.con !== q.con) { q.con = s?.con; if (q.con) pista('x', `Intercambiar con ${N[q.con]?.n.toLowerCase()}`); else esconde(); } q.clave = k; q.s = s; const A = S; S = s ? s.S : q.base; deduce(); pinta(); desliza(A);
   } else if (q.k === 'pared') { const c = (q.e ? p.y : p.x) + q.d, D = P.muevePared(q.base, q.id, q.e, q.l, c); if (D !== S) { S = D; deduce(); pinta(); panel2(); if (D.n !== q.base.n) q.abrio = 1; const I = V.int.get(q.id); pista('x', D.n !== q.base.n ? 'Lo que sobra junto a la escalera queda como pasillo' : `${q.e ? 'Largo' : 'Ancho'}: ${M(q.e ? I.h : I.w)} m`); } if (!q.dicho && Math.abs(c - q.c0) > 45 && P.topaEscalera(q.base, q.id, q.e, q.l, D, c)) { q.dicho = 1; avisa('Hasta aquí: la escalera necesita ese espacio. Puedes moverla o cambiar su tipo.'); } }
   else if (q.k === 'vano') { const s = P.ponVano(q.b, q.Vb, q.v.k, p.x + q.dx, p.y + q.dy, q.l, { h: q.h }); if (s) { S = s.S; sel = { k: 'v', de: s.id, m: s.i }; deduce(); pinta(); } }
@@ -249,15 +252,16 @@ function arrastra(p) {
   }
 }
 function suelta(cancela) {
-  const q = gesto; if (!q) return; aparta(false);
+  const q = gesto; if (!q) return; clearTimeout(q.sosten); aparta(false);
   if (q.k === 'lado' || q.k === 'lote') { if (q.rAF) { cancelAnimationFrame(q.rAF); if (!cancela && q.q) mideLote(q, q.q); } gesto = null; mesa.classList.remove('midiendo'); for (const e of [g.L, g.T]) e.removeAttribute('transform'); esconde(); const D = S; S = q.base; if (cancela) return pinta(); if (q.k === 'lado') sel = { k: 'l', l: q.l }; return ocupa(() => terreno(q.k === 'lote' ? { a: D.a, b: D.b } : { l: D.l })); }
   bota(); if (q.rAF) { cancelAnimationFrame(q.rAF); q.rAF = 0; if (!cancela && q.q && q.k !== 'toque') arrastra(q.q); } gesto = null;
   if (q.k === 'toque') { if (!cancela) toca(q); return; } if (q.k === 'paseo') return; g.F.innerHTML = ''; mesa.classList.remove('lleva');
+  if (q.k === 'cuarto' && !q.q) cancela = true;                // presionó y soltó sin moverlo
   if (cancela) { S = q.base; deduce(); pinta(); panel2(); panel3(); return; }
   if (q.k === 'cuarto') {
     const r = cuarto(q.id), t = /translate\((\S+) (\S+)\)/.exec(g.F.getAttribute('transform') || ''); g.F.removeAttribute('transform'); esconde(); let dicho = !q.s; if (!q.s) avisa('Ahí no entra. Prueba en otro lugar.');
-    if (q.clave === clave(q.base) || !q.s) { S = q.base; deduce(); pinta(); panel2(); } else { const A = P.juntas(q.base, P.vanos(q.base), q.id).map(j => j.id); dicho = confirma(conPuerta(S, q.id), {}, q.base); const F = /^(sala|comedor|salacomedor|cocina)$/, j = !dicho && F.test(r.t) && P.juntas(S, V, q.id).find(j => !j.abierta && !A.includes(j.id) && F.test(cuarto(j.id).t)); if (j) { dicho = true; avisa(`${N[q.id].n} y ${minus(N[j.id].n)} comparten pared.`, 'Quitar la pared', () => { sel = { k: 'c', id: q.id }; HACE.junta({ id: j.id, v: 1 }); }); } }
-    if (t && !quieto.matches) $(`.cuarto[data-id="${q.id}"]`, g.C)?.animate([{ transform: `translate(${+t[1] + q.r.x - r.x}px,${+t[2] + q.r.y - r.y}px)` }, { transform: 'none' }], { duration: 190, easing: 'cubic-bezier(.2,.8,.3,1)' }); di(`${N[q.id]?.n} movido`); if (q.con) vistas[2] = 1; return dicho || pista(2);
+    if (q.clave === clave(q.base) || !q.s) { S = q.base; deduce(); pinta(); panel2(); } else { const A = P.juntas(q.base, P.vanos(q.base), q.id).map(j => j.id); dicho = confirma(conPuerta(q.dos ? conPuerta(S, q.dos) : S, q.id), {}, q.base); const F = /^(sala|comedor|salacomedor|cocina)$/, j = !dicho && F.test(r.t) && P.juntas(S, V, q.id).find(j => !j.abierta && !A.includes(j.id) && F.test(cuarto(j.id).t)); if (j) { dicho = true; avisa(`${N[q.id].n} y ${minus(N[j.id].n)} comparten pared.`, 'Quitar la pared', () => { sel = { k: 'c', id: q.id }; HACE.junta({ id: j.id, v: 1 }); }); } }
+    if (t && !quieto.matches) $(`.cuarto[data-id="${q.id}"]`, g.C)?.animate([{ transform: `translate(${+t[1] + q.r.x - r.x}px,${+t[2] + q.r.y - r.y}px)` }, { transform: 'none' }], { duration: 190, easing: 'cubic-bezier(.2,.8,.3,1)' }); di(`${N[q.id]?.n}${q.dos ? ` y ${N[q.dos]?.n}` : ''} movido${q.dos ? 's' : ''}`); if (q.con) vistas[2] = 1; return dicho || pista(2);
   }
   if (S === q.base) return pinta(); if (q.k === 'pared') esconde(); if (q.k === 'eje') { const A = P.tapadas(q.base, q.G).length; pista(); tocado = true; pon(S); const B = tapadas_(); if (B.length > A) avisa(`${B[0][0]} se queda sin ${B[0][1]}: ahí la tapa una columna.`, 'Deshacer', () => vuelve(-1)); return; } if (q.k === 'pared') return confirma(S, {}, q.base); tocado = true; pon(S);
 }
@@ -298,7 +302,7 @@ function abreMuebles(id) { modo = 'm'; amoblando = id; sel = null; sub = null; p
 function cierraMuebles() { modo = null; sel = amoblando ? { k: 'c', id: amoblando } : null; amoblando = null; panel2(); encuadra(true); pista(); }
 
 /* ---------- Mensajes sobre el plano ---------- */
-const tostada = $('#tostada'), pistas = { 1: 'Arrastra un cuarto para moverlo', 2: 'Suéltalo sobre otro para intercambiarlos', 3: 'Jala los bordes para cambiar el tamaño', 4: 'Arrastra cada mueble a su lugar', 5: 'Arrastra un eje para moverlo', 6: 'Jala los linderos y los retiros', p: 'Toca la pared donde va la puerta', v: 'Toca una pared que dé al aire libre' }, vistas = {};
+const tostada = $('#tostada'), pistas = { 1: 'Toca un cuarto para cambiar sus medidas. Mantenlo presionado para moverlo', 2: 'Suéltalo sobre otro para intercambiarlos', 3: 'Jala los bordes para cambiar el tamaño', 4: 'Arrastra cada mueble a su lugar', 5: 'Arrastra un eje para moverlo', 6: 'Jala los linderos y los retiros', p: 'Toca la pared donde va la puerta', v: 'Toca una pared que dé al aire libre' }, vistas = {};
 let reloj;
 function avisa(t, rot, f) { esconde(); $('span', tostada).textContent = t; const b = $('button', tostada); b.hidden = !rot; b.textContent = rot || ''; b.onclick = () => { tostada.hidden = true; f(); }; tostada.hidden = false; clearTimeout(reloj); reloj = setTimeout(() => tostada.hidden = true, rot ? 9000 : Math.max(3800, t.length * 62)); }
 const di = t => { $('#voz').textContent = t; }, esconde = () => { $('#pista').hidden = true; };
@@ -448,7 +452,8 @@ function llenaCaja(c, o, que, otra) {                          // cambia el pane
   const act = document.activeElement, d = c.contains(act) ? act.dataset : null, busca = d && (d.act ? `[data-act="${d.act}"]${d.k ? `[data-k="${d.k}"]` : ''}` : d.agrega ? `[data-agrega="${d.agrega}"]` : d.k ? `input[data-k="${d.k}"]` : act.name && act.type === 'radio' ? `[name="${act.name}"]:checked` : null), x = $('.fichas', c)?.scrollLeft || 0, y = $('.panel').scrollTop;
   c.innerHTML = o; if (c.dataset.que === que) { const f = $('.fichas', c); if (f) f.scrollLeft = x; } else if (!otra) $('.panel').scrollTop = 0; else $('.panel').scrollTop = y; c.dataset.que = que; if (busca) $(busca, c)?.focus({ preventScroll: true });
 }
-function chip() {                                              // cuántas cosas hay por revisar, a la vista aunque el panel esté corto
+const boCol = () => { const b = $('#colB'); b.parentElement.hidden = !(paso === 2 && S?.e && !modo); b.setAttribute('aria-pressed', verCol); };
+function chip() {  boCol();                                              // cuántas cosas hay por revisar, a la vista aunque el panel esté corto
   const c = $('#chip'), n = paso === 2 && !sel && !modo ? avisos.length + lejos.reduce((a, b) => a + b, 0) : 0; c.hidden = !n || !!tarjeta; c.textContent = n === 1 ? '1 aviso' : `${n} avisos`;
 }
 function panel2() {
@@ -465,7 +470,7 @@ function panel2() {
     const r = cuarto(sel.id), T = P.TIPOS[r.t], I = V.int.get(r.id); que = 'c';
     o = cab(`<label class="tipo"><span class="oculto">Uso del cuarto</span><select data-act="tipo">${Object.entries(P.TIPOS).filter(([k]) => k === r.t || (aqui(k) && k !== 'escalera')).map(([k, t]) => `<option value="${k}"${k === r.t ? ' selected' : ''}>${k === r.t ? N[r.id].n : t.n}</option>`).join('')}</select></label>`) +
       `<div class="fila2 dos mas">${medida('Ancho', 'w', I.w)}${medida('Largo', 'h', I.h)}</div>` + (r.t === 'cocina' ? seg('ab', 'Tipo de cocina', [[1, 'Cocina abierta'], [0, 'Cerrada']], r.ab === 0 ? 0 : 1) : '') +
-      `<div class="utiles">${P.SURTIDO[r.t].length ? acc('m') : ''}${T.abierto ? '' : acc('p') + acc('v')}${acc('g')}${acc('d')}${acc('x')}</div>` + (J => J.length ? `<div class="junta"><span class="tit">Paredes que se pueden quitar</span><div class="utiles">${J.map(j => `<button type="button" class="util" data-act="junta" data-id="${j.id}" data-v="${j.abierta ? 0 : 1}">${icono(j.abierta ? IC.pared : IC.abre)}<span>${j.abierta ? 'Poner' : 'Quitar'}: ${minus(N[j.id].s || N[j.id].n)}</span></button>`).join('')}</div></div>` : '')(P.juntas(S, V, r.id)) + lista(avisos.filter(a => a.id === r.id));
+      `<div class="utiles">${P.SURTIDO[r.t].length ? acc('m') : ''}${T.abierto ? '' : acc('p') + acc('v')}${acc('g')}${acc('d')}${acc('x')}${P.remates(S, r.id).length ? `<button type="button" class="util" data-act="remata">${icono(IC.ocupa)}<span>Ocupar pasillo</span></button>` : ''}</div>` + (J => J.length ? `<div class="junta"><span class="tit">Paredes que se pueden quitar</span><div class="utiles">${J.map(j => `<button type="button" class="util" data-act="junta" data-id="${j.id}" data-v="${j.abierta ? 0 : 1}">${icono(j.abierta ? IC.pared : IC.abre)}<span>${j.abierta ? 'Poner' : 'Quitar'}: ${minus(N[j.id].s || N[j.id].n)}</span></button>`).join('')}</div></div>` : '')(P.juntas(S, V, r.id)) + lista(avisos.filter(a => a.id === r.id));
   } else { que = 'n' + S.k; o = `<div class="cab"><h2>${S.np > 1 ? `Arma la ${minus(nivel(S.k))}` : 'Arma tu casa'}</h2></div>` + fichas() + botones() + lista(avisos, lejos); }
   llenaCaja(c, o, que); chip(); pie2(); pintaOpciones();
 }
@@ -483,7 +488,7 @@ function panelCelular(c) {
 
 /* ---------- La barra del celular ---------- */
 /* Una sola fila que cambia según lo que se eligió. Las opciones con varias respuestas (medidas, tipo de escalera…) ocupan la misma fila, con una flecha para volver. */
-const RAYA = d => ['0 0 24 24', d], IC = { med: RAYA('M3 7v10M21 7v10M3 12h18M7 8.500L3.500 12L7 15.500M17 8.500l3.500 3.500L17 15.500'), tipo: RAYA('M4 8h14M14 4l4 4-4 4M20 16H6M10 12l-4 4 4 4'), mas: RAYA('M5.500 12h.01M12 12h.01M18.500 12h.01'), vuelve: RAYA('M15 5l-7 7 7 7'), ok: RAYA('M5 12.500l4.500 4.500L19 7.500'), no: RAYA('M6 6l12 12M18 6L6 18'), bajo: ['-6 -6 112 112', 'M0 100V80H20V60H40V40H60V20H80V0H100V100zM66 60h18v14H66zM75 74a10 12 0 1 0 .1 0z'], pared: RAYA('M3 5h18v14H3zM12 5v14'), abre: RAYA('M3 5h18v14H3zM12 5v2.500M12 16.500v2.500'), sola: RAYA('M12 4v16M4 12h16'), ajusta: RAYA('M4 7h9M17 7h3M4 17h3M11 17h9M15 4.500v5M9 14.500v5'), cierra: RAYA('M6 6l12 12M18 6L6 18') };
+const RAYA = d => ['0 0 24 24', d], IC = { ocupa: RAYA('M3 4h7v16H3zM10 4h11v7H10M20 7.500h-6M16.500 5L14 7.500L16.500 10M10 20h11'), med: RAYA('M3 7v10M21 7v10M3 12h18M7 8.500L3.500 12L7 15.500M17 8.500l3.500 3.500L17 15.500'), tipo: RAYA('M4 8h14M14 4l4 4-4 4M20 16H6M10 12l-4 4 4 4'), mas: RAYA('M5.500 12h.01M12 12h.01M18.500 12h.01'), vuelve: RAYA('M15 5l-7 7 7 7'), ok: RAYA('M5 12.500l4.500 4.500L19 7.500'), no: RAYA('M6 6l12 12M18 6L6 18'), bajo: ['-6 -6 112 112', 'M0 100V80H20V60H40V40H60V20H80V0H100V100zM66 60h18v14H66zM75 74a10 12 0 1 0 .1 0z'], pared: RAYA('M3 5h18v14H3zM12 5v14'), abre: RAYA('M3 5h18v14H3zM12 5v2.500M12 16.500v2.500'), sola: RAYA('M12 4v16M4 12h16'), ajusta: RAYA('M4 7h9M17 7h3M4 17h3M11 17h9M15 4.500v5M9 14.500v5'), cierra: RAYA('M6 6l12 12M18 6L6 18') };
 const FORMA = { R: RAYA('M2.500 8.500h19v7h-19zM6.500 8.500v7M10 8.500v7M14 8.500v7M17.500 8.500v7'), L: RAYA('M4 3.500h7v10h9.500v7H4zM4 7h7M4 10.500h7M14 13.500v7M17.300 13.500v7M4 13.500h7v7'), U: RAYA('M3.500 4h17v16h-17zM3.500 12h11.500M7 4v16M11 4v16M15 4v16'), C: RAYA('M20.500 4h-17v16h17M20.500 4v5.500h-11v5h11V20M13 4v5.500M17 4v5.500M13 14.500V20M17 14.500V20M3.500 9.500h6M3.500 14.500h6') };
 const bo = (act, t, ic, x = '') => `<button type="button" data-act="${act}"${x}>${icono(ic)}<span>${t}</span></button>`, aSub = (k, t, ic) => bo('sub', t, ic, ` data-sub="${k}"`), atras = `<button type="button" class="orilla_" data-act="sub" data-sub="" aria-label="Volver">${icono(IC.vuelve)}</button>`, listo_ = `<button type="button" class="orilla_ ok" data-act="listo" aria-label="Listo">${icono(IC.ok)}</button>`, quitar = t => bo('acc-x', t || 'Quitar', ACC.x[1]);
 const elegido = v => ` aria-pressed="${!!v}"`;
@@ -499,16 +504,16 @@ function barra() {
     const v = vano(), otro = v.n.find(i => i != null && i !== v.de), en = i => N[i].s; t = v.ingreso ? 'Puerta de ingreso' : { p: 'Puerta', a: 'Paso abierto', v: 'Ventana', g: 'Portón', c: 'Puerta corrediza' }[v.k]; dt = v.k === 'v' || otro == null ? en(v.de) : `${en(v.de)} y ${en(otro)}`;
     o = listo_ + medida('Ancho', 'vano', v.b - v.a) + (v.k === 'p' ? bo('acc-l', 'Otro lado', ACC.l[1]) + bo('acc-h', 'Al revés', ACC.h[1]) : v.k === 'a' ? bo('cierra', 'Poner puerta', PUERTA) : '') + (deJunta(v) ? bo('acc-x', 'Poner pared', IC.pared) : quitar());
   } else if (d && sel.k === 'c' && cuarto(sel.id)) {
-    const r = cuarto(sel.id), T = P.TIPOS[r.t], I = V.int.get(r.id), A = avisos.filter(a => a.id === r.id), J = r.t === 'escalera' ? [] : P.juntas(S, V, r.id).slice(0, 4); t = N[r.id].n; if (sub === 'muros' && !J.length) sub = null; dt = `${M(I.w)} × ${M(I.h)} m`; av = lista(A, [], 1);
+    const r = cuarto(sel.id), T = P.TIPOS[r.t], I = V.int.get(r.id), A = avisos.filter(a => a.id === r.id), J = r.t === 'escalera' ? [] : P.juntas(S, V, r.id).slice(0, 4), F_ = r.t !== 'escalera' && P.remates(S, r.id).length > 0; t = N[r.id].n; if (sub === 'muros' && !J.length) sub = null; dt = `${M(I.w)} × ${M(I.h)} m`; av = lista(A, [], 1);
     if (r.t === 'escalera') {
       const E = V.esc.get(r.id), k = tramo(), dos = /[RU]/.test(S.es.t); dt = `${E.N} escalones de ${coma(E.h)} cm`; const B = /^(bajo|largo)$/.test(sub || '') && bajo_(); if (B) dt = `Abajo: ${M(B.medidas[0])} × ${M(B.medidas[1])} m`;
       o = sub === 'forma' ? atras + GRADAS.map(([k, n]) => bo('forma', n, FORMA[k], ` data-v="${k}"${elegido(S.es.t === k)}`)).join('') : sub === 'med' ? atras + `<div class="pares">${medida('Ancho', 'an', S.es.an)}${dos ? medida('Descanso', 'de', S.es.de) : ''}${medida('Huella', 'hu', S.es.hu)}${medida('Piso a piso', 'al', S.al[k])}</div>`
         : sub === 'largo' && B ? atras + medida('Largo', 'bl', B.largo) + (B.lados.length > 1 ? bo('acc-D', 'Mover puerta', ACC.D[1]) : '')
         : sub === 'bajo' ? atras + BAJOS.map(([v, n, ic]) => bo('bajo', n, ic, ` data-v="${v}"${elegido(cualBajo(B) === v)}`)).join('') + (B ? aSub('largo', 'Largo', IC.med) : '')
         : listo_ + aSub('forma', 'Forma', FORMA[S.es.t]) + aSub('med', 'Medidas', IC.med) + bo('acc-g', 'Girar', ACC.g[1]) + bo('acc-e', 'Voltear', ACC.e[1]) + (S.np > 1 ? aSub('bajo', 'Debajo', IC.bajo) : quitar());
-    } else o = sub === 'med' ? atras + medida('Ancho', 'w', I.w) + medida('Largo', 'h', I.h) : sub === 'mas' ? atras + (T.abierto ? '' : bo('acc-p', 'Puerta', PUERTA) + bo('acc-v', 'Ventana', VENTANA)) + bo('tipos', 'Cambiar', IC.tipo, ` aria-expanded="${tarjeta === 'tipo'}"`) + (J.length ? bo('acc-g', 'Girar', ACC.g[1]) : '') + bo('acc-d', 'Duplicar', ACC.d[1])
+    } else o = sub === 'med' ? atras + medida('Ancho', 'w', I.w) + medida('Largo', 'h', I.h) : sub === 'mas' ? atras + (T.abierto ? '' : bo('acc-p', 'Puerta', PUERTA) + bo('acc-v', 'Ventana', VENTANA)) + bo('tipos', 'Cambiar', IC.tipo, ` aria-expanded="${tarjeta === 'tipo'}"`) + (J.length || F_ ? bo('acc-g', 'Girar', ACC.g[1]) : '') + (J.length && F_ ? bo('remata', 'Ocupar pasillo', IC.ocupa) : '') + bo('acc-d', 'Duplicar', ACC.d[1])
       : sub === 'muros' ? atras + J.map(j => bo('junta', `${j.abierta ? 'Poner' : 'Quitar'}: ${minus(N[j.id].s || N[j.id].n)}`, j.abierta ? IC.pared : IC.abre, ` data-id="${j.id}" data-v="${j.abierta ? 0 : 1}"`)).join('')
-      : listo_ + aSub('med', 'Medidas', IC.med) + (J.length ? aSub('muros', 'Paredes', IC.pared) : bo('acc-g', 'Girar', ACC.g[1])) + (P.SURTIDO[r.t].length ? bo('acc-m', 'Muebles', ACC.m[1]) : '') + quitar() + aSub('mas', 'Más', IC.mas);
+      : listo_ + aSub('med', 'Medidas', IC.med) + (J.length ? aSub('muros', 'Paredes', IC.pared) : F_ ? bo('remata', 'Ocupar pasillo', IC.ocupa) : bo('acc-g', 'Girar', ACC.g[1])) + (P.SURTIDO[r.t].length ? bo('acc-m', 'Muebles', ACC.m[1]) : '') + quitar() + aSub('mas', 'Más', IC.mas);
   } else if (d && sel.k === 'e' && G) {
     const { e, i } = sel, L = e ? G.Y : G.X, v = L[i], A = e ? ['Por fuera, atrás', 'Al ras, sobresale atrás', 'Al centro de la pared', 'Al ras, sobresale adelante', 'Por fuera, adelante'] : ['Por fuera, a la izquierda', 'Al ras, sobresale a la izquierda', 'Al centro de la pared', 'Al ras, sobresale a la derecha', 'Por fuera, a la derecha'], S_ = al => { const m = /<svg viewBox="([^"]+)"[^>]*>(.*)<\/svg>/.exec(muestra(al, e)); return `<svg class="mu_" viewBox="${m[1]}" aria-hidden="true">${m[2]}</svg>`; };
     const [n, ...q] = dondeEje(e, i, true).split(/(?<=^Eje \S+) |, a /); t = n.trim(); dt = dondeEje(e, i, true).replace(/^Eje \S+ /, '').replace(/, a [\d,]+ m del eje \S+$/, '').replace(/^./, c => c.toUpperCase());
@@ -576,7 +581,7 @@ const PASO_ = { an: 5, de: 5, hu: 1, al: 10, me: 1, mi: 1, ca: 5, cb: 5, na: 5, 
 function cambia(k, s, exacto) { tecla = exacto == null ? k : null; try { return cambia_(k, s, exacto); } finally { tecla = null; } }
 function cambia_(k, s, exacto) {                               // botones + y −, o medida escrita; todo en cm
   if (!sel && /^(w|h|vano|l|ret|vol|na|nb|dist)$/.test(k)) return; const d = s * (PASO_[k] || 10), otra = (v, a, b) => tope(exacto ?? v + d, a, b);
-  if (k === 'w' || k === 'h') { const e = k === 'w' ? 0 : 1, r = cuarto(sel.id), i = V.int.get(r.id)[k], D = P.mide(S, r.id, e, exacto ?? i + d); if (D === S) return avisa(d > 0 || exacto > i ? 'No hay espacio de ese lado. Mueve o achica un cuarto vecino.' : 'Más pequeño ya no se puede.'), panel2(); return confirma(D); }
+  if (k === 'w' || k === 'h') { const e = k === 'w' ? 0 : 1, r = cuarto(sel.id), i = V.int.get(r.id)[k], D = P.mide(S, r.id, e, exacto ?? i + d); if (D === S && (d > 0 || exacto > i) && P.remates(S, r.id).some(T => Math.abs(T.c.find(q => q.id === r.id)[k] - r[k]) > 1)) return HACE.remata(); if (D === S) return avisa(d > 0 || exacto > i ? 'No hay espacio de ese lado. Mueve o achica un cuarto vecino.' : 'Más pequeño ya no se puede.'), panel2(); return confirma(D); }
   if (k === 'vano') { const v = vano(), l = otra(v.b - v.a, 50, 600), base = P.quitaVano(S, V, v), r = cuarto(v.de), q = P.deCuarto(r, v), l1 = v.n[1] === v.de ? 1 : -1, s = P.ponVano(base, P.vanos(base), v.k, v.e ? (v.a + v.b) / 2 : v.c + l1, v.e ? v.c + l1 : (v.a + v.b) / 2, l, { g: q.g, h: q.h }); if (!s) return; tocado = true; sel = { k: 'v', de: s.id, m: s.i }; return pon(s.S); }
   if (k === 'l') { const L = piezas(), p = L[sel.i], q = P.MUEBLES[p.k], l = otra(p.l || q.w, ...q.l), r = cuarto(amoblando), I = V.int.get(r.id), n = P.mueveMueble(r, V, L.map((m, i) => i === sel.i ? { ...m, l } : m), sel.i, ...centro(p), true), h = P.huella(n); if (h.w > I.w || h.h > I.h) return avisa('No entra más largo.'); return ponPiezas(r, L.map((m, i) => i === sel.i ? n : m)); }
   if (k === 'ret' || k === 'vol') { const l = sel.l, L = S.l[l]; if (k === 'ret') return terreno({ l: { ...S.l, [l]: { ...L, r: Math.round(otra(L.r, 0, 2000)) } } }); return terreno({ vo: { ...S.vo, [l]: Math.round(otra(P.volado(S, l), 0, L.t === 'v' ? 200 : Math.min(200, L.r)) / 5) * 5 } }); }
@@ -590,6 +595,8 @@ function cambia_(k, s, exacto) {                               // botones + y �
 const deJunta = v => v.k === 'a' && !v.boca && !v.bajo && v.n.every(i => i != null && cuarto(i)?.t !== 'escalera');
 const centro = p => { const h = P.huella(p); return [h.x + h.w / 2, h.y + h.h / 2]; };
 const HACE = {
+  verCol: () => { verCol = !verCol; deduce(); pinta(); panel2(); boCol(); },
+  remata: () => { const id = sel.id, D = P.remates(S, id)[0]; if (!D) return; confirma(D, { anima: true }) || avisa(`${N[id].n} ocupó el final del pasillo. Ahora se entra de frente.`, 'Deshacer', () => vuelve(-1)); },
   junta: d => { const v = +d.v, D = P.ponJunta(S, sel.id, +d.id, v); confirma(D) || avisa(`${v ? 'Quité' : 'Puse'} la pared entre ${minus(N[sel.id].n)} y ${minus(N[+d.id].n)}.`, 'Deshacer', () => vuelve(-1)); },
   deshacer: () => vuelve(-1), rehacer: () => vuelve(1), cerca: () => acerca(.75), lejos: () => acerca(1.33), centra: () => encuadra(true),
   listo: () => { if (modo === 'm') return cierraMuebles(); modo = null; sel = null; sub = null; if (tarjeta) abreTarjeta(null); pista(); pinta(); panel1(); panel2(); panel3(); pintaOpciones(); },
@@ -600,7 +607,7 @@ const HACE = {
   pantalla: () => { abreMenu(false); const d = document; d.fullscreenElement ? d.exitFullscreen() : d.documentElement.requestFullscreen({ navigationUI: 'hide' }).catch(() => avisa('Este navegador no permite la pantalla completa.')); },
   instala: () => { abreMenu(false); if (!oferta) return avisa('En Safari toca Compartir y luego «Añadir a pantalla de inicio».'); oferta.prompt(); oferta = null; $('[data-act=instala]').hidden = true; },
   nuevo: () => { abreMenu(false); const c = P.codifica(S), era = tocado; if (era) respalda(c); tocado = false; sel = null; modo = null; pedido = null; pidio = false; falto = null; opciones = []; ocupa(() => { pon(P.casa({ ...P.nuevo(S.a, S.b), l: S.l, np: S.np, co: S.np > 2 ? [30, 30] : [25, 25] })); llenaTerreno(true); irA(1); if (era) avisa('Empecemos otra vez. Tu casa anterior sigue guardada.', 'Volver a ella', () => { vuelve(-1); irA(2); }); }); },
-  ordena: () => ocupa(() => { if (tarjeta) abreTarjeta(null); let D = P.reacomoda(S); if (D) { const y = P.daPasos(null, D); if (y.quedan.length <= P.sinPaso(S).length) D = y.S; } if (!D) return avisa('Todos esos cuartos no entran en esta planta. Quita alguno o reduce un retiro.'); sel = null; confirma(D, { anima: true }); encuadra(true); }),
+  ordena: () => ocupa(() => { if (tarjeta) abreTarjeta(null); let D = P.reacomoda(S); if (D) { const y = P.daPasos(null, D); if (y.quedan.length <= P.sinPaso(S).length) D = y.S; } if (!D) return avisa('Todos esos cuartos no entran en esta planta. Quita alguno o reduce un retiro.'); sel = null; confirma({ ...D, e: undefined }, { anima: true }); encuadra(true); }),
   'acc-m': () => abreMuebles(sel.id), 'acc-p': () => ponEn('p'), 'acc-v': () => ponEn('v'),
   'acc-d': () => { const r = cuarto(sel.id), s = P.agrega(S, r.t, [r.w, r.h]); if (!s) return avisa('No queda espacio libre para otro igual.'); sel = { k: 'c', id: s.id }; confirma(s.S, { anima: true }); asoma(s.id); },
   'acc-x': () => {
@@ -708,6 +715,7 @@ forma.addEventListener('submit', async e => {
 
 /* ---------- Pasos ---------- */
 function irA(n) {
+  if (n === 2 && paso >= 3 && G && !S.e) fija({ ...S, e: P.suyos(S, G) }); if (n === 2 && paso >= 3) verCol = true;   // al volver de Columnas se quedan en su sitio y se ven sobre los ambientes
   if (n > 1 && !P.plantas(S)[0].length) { if (paso === 1) { const o = salida(); avisa(o.t, o.b, o.f); } return; } const antes = paso; amoblando = null; paso = n; sel = null; modo = null; sub = null; tarjeta = null; clase('tarjeta', false); clase('limpia', false); pista(); tostada.hidden = true; mesa.dataset.paso = n; elige(false); $$('[data-p]').forEach(p => p.hidden = +p.dataset.p !== n);
   $$('.etapas [data-paso]').forEach(b => { b.removeAttribute('aria-current'); if (+b.dataset.paso === Math.floor(n)) b.setAttribute('aria-current', 'step'); b.parentElement.classList.toggle('prox', +b.dataset.paso === Math.floor(n) + 1); }); hoja('corta', true);
   arriba(); mesa.classList.remove('pide'); if (n === 3 && S.k) fija(P.enPlanta(S, 0)); if (n === 1.5) { enP = S.k; if (!pedido || antes > 2) { pedido = deCasa(S); pidio = false; falto = null; } if (!tocado && !opciones.length) arma('mas'); } deduce(); if (n === 1) llenaTerreno(true); if (n === 4) { pregunta.hidden = false; forma.hidden = true; hecho.hidden = true; panel4(); } pisos(); panel1(); panelPide(true); panel2(); panel3(); if (movil.matches && !flotante()) barra(); chip(); fab(); pintaOpciones(); encuadra(true); if (n === 3) { clava(); pista(5); } if (n === 2) pista(1); if (n === 1 && movil.matches) pista(6);
