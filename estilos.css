@@ -1070,3 +1070,23 @@ fieldset.tramo+fieldset.tramo{margin-top:0}
 .lienzo .zona.vecino rect{fill:rgba(255,200,60,.2);stroke:var(--amarillo)}
 .lienzo .zona:hover rect{fill:rgba(91,196,238,.5)}.lienzo .zona.vecino:hover rect{fill:rgba(255,200,60,.4)}
 .lienzo .zona:focus{outline:none}.teclas .lienzo .zona:focus rect{stroke:#fff;stroke-width:4;stroke-dasharray:none}
+
+/* Precio con descuento: tarifa normal tachada, porcentaje y precio de ahora */
+.oferta s{font-weight:500;opacity:.85;text-decoration-thickness:1.5px}
+.oferta em{display:inline-block;padding:1px 7px;border-radius:6px;background:var(--celeste);color:var(--noche,#0F1F4A);font-style:normal;font-weight:800;font-size:.84em;line-height:1.45}
+.oferta b{font-weight:800}
+.puerta .oferta{white-space:normal}
+.tabla-precio .oferta{white-space:normal}.tabla-precio .oferta b{white-space:nowrap}
+.cot-planos .oferta{margin-left:auto;text-align:right}
+.solo-voz{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.capas .oferta em{color:#0F1F4A}
+@media(max-width:899px){
+  .capas button{align-content:start}
+  .capas .oferta{display:flex;flex-wrap:wrap;align-items:center;gap:3px 7px;white-space:normal;line-height:1.35}
+  .capas .oferta b{flex-basis:100%}
+  .capas [data-c=todo] .oferta b{flex-basis:auto}
+}
+.cot-planos label:has(.oferta){grid-template-columns:24px 1fr}
+.cot-planos .oferta{grid-column:2;margin:-7px 0 0;text-align:left;font-size:15px}
+@media(min-width:640px){.tabla-precio .oferta{white-space:nowrap}}
+@media(max-width:379px){.capas{grid-template-columns:1fr}.capas .oferta b{flex-basis:auto}}

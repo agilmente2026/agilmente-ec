@@ -7,7 +7,7 @@ const INTRO = {
   social: 'Vivienda de hasta 60 m², de una planta y sin losas, por $300 + IVA. Tu asesor define el área contigo: marca lo que necesitas.',
   nuevo: 'Marca lo que necesitas. Tu asesor recibe la lista completa y te propone un proyecto y un precio.'
 };
-let flash = false, diseno = '', datos = null;
+let diseno = '', datos = null;
 
 /* ---------- Tipo de proyecto ---------- */
 const tipo = () => forma.tipo.value;
@@ -16,9 +16,9 @@ function pinta() {
   const casa = t === 'social' || !/Local comercial/.test(forma.obra.value); $('#cajaDorm').hidden = !casa; falta.hidden = true;
 }
 function deDireccion() {
-  const [que, d] = location.hash.slice(1).split('~'); flash = que === 'flash'; forma.tipo.value = que === 'social' ? 'social' : 'nuevo'; diseno = /^d1[\w-]+$/.test(d || '') ? d : ''; $('#conDiseno').hidden = !diseno; pinta();
+  const [que, d] = location.hash.slice(1).split('~'); forma.tipo.value = que === 'social' ? 'social' : 'nuevo'; diseno = /^d1[\w-]+$/.test(d || '') ? d : ''; $('#conDiseno').hidden = !diseno; pinta();
 }
-forma.addEventListener('change', e => { if (e.target.name === 'tipo') flash = false; pinta(); });
+forma.addEventListener('change', pinta);
 
 /* ---------- Cantón ---------- */
 async function trae() {
@@ -50,7 +50,7 @@ function mensaje() {
   const s = tipo() === 'social', a = limpio(forma.frente.value), b = limpio(forma.fondo.value), filas = [
     ['Nombre', limpio(forma.nombre.value)], ['Cantón', limpio(canton.value)], ['Obra', una('obra')], ['Terreno', !s && (a || b) ? `${a || '?'} × ${b || '?'} m` : ''], ['Plantas', una('plantas')], ['Dormitorios', una('dorm')], ['Baños', una('banos')],
     ['Ambientes', varias('amb')], ['Además necesito', varias('extra')], ['Planos', varias('planos')], ['Ya tengo', varias('tengo')], ['Servicios en el terreno', varias('serv')], ['Para cuándo', una('cuando')], ['Detalles', limpio(forma.nota.value)], ['Mi diseño', diseno ? 'https://agilmente.org/disenar.html#' + diseno : '']];
-  return `Hola ÁGILMENTE, ${s ? 'quiero un asesor para una vivienda de interés social' : flash ? 'me interesan los Planos Flash en 48 horas' : 'quiero un asesor para un proyecto nuevo'}.\n\n${filas.filter(f => f[1]).map(f => `${f[0]}: ${f[1]}`).join('\n')}`;
+  return `Hola ÁGILMENTE, ${s ? 'quiero un asesor para una vivienda de interés social' : 'quiero un asesor para un proyecto nuevo'}.\n\n${filas.filter(f => f[1]).map(f => `${f[0]}: ${f[1]}`).join('\n')}`;
 }
 forma.addEventListener('submit', e => {
   e.preventDefault(); const q = !limpio(canton.value) ? ['Escribe el cantón de tu terreno o usa tu ubicación.', canton] : tipo() === 'nuevo' && !una('obra') ? ['Marca qué quieres construir.', $('[name=obra]')] : !$('#cajaDorm').hidden && !una('dorm') ? ['Marca cuántos dormitorios necesitas.', $('[name=dorm]')] : null;

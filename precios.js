@@ -20,15 +20,17 @@ const suelos = (canton, estr) => {
   const si = EXIGEN_SUELOS.includes(canton), donde = si ? `En ${canton} es necesario` : 'En los cantones que lo exigen, como Portoviejo y Manta, es necesario';
   return `<h3>El estudio de suelos no está incluido</h3><p>${donde} para elaborar los planos estructurales. Se contrata aparte.${estr && si ? ' Tenlo listo o pregúntanos antes de pagar.' : ''}</p>`;
 };
-const tabla = R => `<table class="tabla-precio"><caption>${R.todo ? 'Juego completo de planos' : 'Tus planos'}, ${m2(R.area)} m² de construcción</caption><tbody>${R.filas.map(f => `<tr><th scope="row">${f.nombre}</th><td>${usd(f.normal)}</td></tr>`).join('')}
-  <tr class="menos"><th scope="row">${R.vis ? 'Precio preferencial, vivienda de interés social' : `Descuento del ${R.desc} % ${R.todo ? 'por el juego completo' : 'por contratar en la web'}`}</th><td>−${usd(R.normal - R.sub)}</td></tr>${R.todo && !R.vis ? '<tr class="menos"><th scope="row">Presupuesto de construcción y cronograma valorado</th><td>Incluidos</td></tr>' : ''}
+const tabla = R => `<table class="tabla-precio"><caption>${R.todo ? 'Juego completo de planos' : 'Tus planos'}, ${m2(R.area)} m² de construcción</caption><tbody>${R.filas.map(f => `<tr><th scope="row">${f.nombre}</th><td class="oferta">${R.vis ? usd(f.normal) : oferta(usd(f.normal), R.desc, usd(f.valor))}</td></tr>`).join('')}
+  <tr class="menos"><th scope="row">${R.vis ? 'Precio preferencial, vivienda de interés social' : `Ahorras ${R.desc} % ${R.todo ? 'por el juego completo' : 'por contratar en la web'}`}</th><td>${R.vis ? '−' : ''}${usd(R.normal - R.sub)}</td></tr>${R.todo && !R.vis ? '<tr class="menos"><th scope="row">Presupuesto de construcción y cronograma valorado</th><td>Incluidos</td></tr>' : ''}
   <tr><th scope="row">Subtotal</th><td>${usd(R.sub)}</td></tr><tr><th scope="row">IVA ${IVA} %</th><td>${usd(R.iva)}</td></tr><tr class="total"><th scope="row">Total</th><td>${usd(R.total)}</td></tr></tbody></table>`;
 const texto = R => `${R.vis ? 'Vivienda de interés social sin losas, proyecto completo' : R.todo ? 'Juego completo' : R.filas.map(f => f.nombre).join(', ')}; ${m2(R.area)} m²; ${usd(R.sub)} + IVA = ${usd(R.total)} (anticipo ${usd(R.anticipo)}).`;
 const alcance = '<p>Recibes la documentación necesaria para cargar el proyecto en el municipio. No incluye el estudio de suelos ni el trámite municipal.</p>';
-const porM2 = id => { const todo = id === 'flash', c = todo ? TODOS.reduce((s, i) => s + PLANOS[i][1], 0) : PLANOS[id]?.[1]; return c ? `${usd(c * (100 - (todo ? DESC_TODO : DESC_WEB)) / 100)} por m²` : ''; };   // con el descuento de la web, para la portada
+/* Tarifa normal tachada, descuento y precio de ahora. */
+const oferta = (antes, desc, ahora) => `<s><i class="solo-voz">Antes </i>${antes}</s> <em>−${desc} %</em> <b>${ahora}</b>`;
+const porM2 = id => { const todo = id === 'flash', c = todo ? TODOS.reduce((s, i) => s + PLANOS[i][1], 0) : PLANOS[id]?.[1], d = todo ? DESC_TODO : DESC_WEB; return c ? oferta(usd(c), d, `Ahora ${usd(c * (100 - d) / 100)} por m²`) : ''; };   // para la portada
 /* Lo mismo que cuentaProyecto en Proyectos.gs: la tarifa de interés social vale hasta 60 m². tarifa en centavos. */
 const deProyecto = (area, planos, tarifa) => { const R = calcula(area, planos ? planos.split(/[\s,]+/) : TODOS); if (!R || !(tarifa > 0 && R.area <= VIS.max)) return R; const iva = Math.round(tarifa * IVA / 100); return { ...R, sub: tarifa, iva, total: tarifa + iva }; };
-window.PRECIOS = { deProyecto, calcula, texto, usd, suelos, porM2, TODOS, PLANOS, VIS, IVA };
+window.PRECIOS = { deProyecto, calcula, texto, usd, suelos, porM2, oferta, DESC_WEB, DESC_TODO, TODOS, PLANOS, VIS, IVA };
 
 const $ = s => document.querySelector(s);
 

@@ -40,7 +40,7 @@ function pinta(c) {
     const s = lista.find(x => x.id === el.dataset.id); if (!s) return;
     conocidos.add(s.id);
     el.hidden = s.activo === false;
-    const p = $('.precio', el); if (p) p.textContent = window.PRECIOS?.porM2(s.id) || precio(s.precio);   // los planos salen de la tabla por m², no del panel
+    const p = $('.precio', el); if (p) { const o = window.PRECIOS?.porM2(s.id); if (o) p.innerHTML = o; else p.textContent = precio(s.precio); }   // los planos salen de la tabla por m², no del panel
     const d = $('[data-desc]', el); if (d && s.desc) d.textContent = s.desc;
     if (el.dataset.detalle != null && s.desc) el.dataset.detalle = s.desc;
   });
@@ -208,7 +208,7 @@ if (form) {
   const canton = form.canton, aviso = $('#avisoCanton');
   if (canton && aviso) canton.addEventListener('change', () => {
     const si = ['Portoviejo', 'Manta'].includes(canton.value);
-    aviso.hidden = !canton.value; aviso.classList.toggle('si', si); aviso.textContent = si ? 'Planos Flash en 48 horas disponible en tu cantón.' : 'Planos Flash en 48 horas solo está disponible en Portoviejo y Manta.';
+    aviso.hidden = !canton.value; aviso.classList.toggle('si', si); aviso.textContent = si ? 'Planos en 48 horas disponibles en tu cantón.' : 'Planos Flash en 48 horas solo está disponible en Portoviejo y Manta.';
   });
 
   const lote = $('.terreno');                                  // el terreno se dibuja a escala con lo que escribe la persona
