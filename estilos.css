@@ -940,3 +940,15 @@ fieldset.tramo+fieldset.tramo{margin-top:0}
 .cot .total{margin-top:5px;padding-top:10px;border-top:2px solid var(--marino);font-size:20px;color:var(--marino);font-weight:800}.cot .total dd{font-weight:800}
 .condicion h3{font-size:17px;color:var(--marino)}.condicion .enlace{margin-top:8px}
 @media(max-width:480px){.barra nav .btn .mas-l{display:none}}
+
+/* Proyecto con enlace único */
+#proyecto{display:grid;grid-template-columns:minmax(0,1fr);gap:18px}#proyecto .cot div{flex-wrap:wrap;gap:0 14px}#proyecto .cot dt{flex:1 1 auto}#proyecto h2{font-size:21px;color:var(--marino)}#proyecto section{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}#proyecto .btn{width:100%}#aviso{margin-bottom:18px}
+.py-paso{font-weight:700;color:var(--noche)}
+.py-cambio{padding:18px;border:2px solid var(--marino);border-radius:14px}
+.py-dos{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px}
+.py-link{display:grid;place-items:center;text-align:center;text-decoration:none}
+.py-hist{display:grid;gap:10px;margin:0;padding:0;list-style:none}.py-hist li{padding:13px 15px;border:1.5px solid var(--linea);border-radius:12px}.py-hist .vale{border-color:var(--marino);background:var(--hielo)}
+.py-hist div{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 12px}.py-hist span{font-weight:700;color:var(--marino);font-size:15px}.py-hist p{margin:3px 0 0;overflow-wrap:anywhere}.py-chica{font-size:15px;color:var(--texto)}.py-hist .enlace{margin-top:8px}
+.pagina-pago .guarda{margin-top:0}.pagina-pago .guarda input{width:100%;min-height:48px;padding:8px 10px;border:1.5px solid var(--linea);border-radius:11px}
+#notaCambio{width:100%;min-height:92px;padding:10px 12px;border:1.5px solid var(--linea);border-radius:11px;font:500 16px/1.45 Montserrat,"Segoe UI",sans-serif;color:var(--noche)}
+.pie [data-correo]{overflow-wrap:anywhere}

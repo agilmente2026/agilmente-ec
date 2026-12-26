@@ -27,7 +27,12 @@ async function enviar(d) {
     return r.ok && !j.error && j.success !== false && !/err|fail/i.test(j.status || '');
   } catch (e) { return false; } finally { clearTimeout(reloj); }
 }
-window.AGIL = { wa, enviar, API };
+async function pide(d, espera = 45000) {
+  const corte = new AbortController(), reloj = setTimeout(() => corte.abort(), espera);
+  try { const r = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(d), signal: corte.signal }); return await r.json(); }
+  catch (e) { return { status: 'error', codigo: 'red' }; } finally { clearTimeout(reloj); }
+}
+window.AGIL = { wa, enviar, pide, API };
 
 /* ---------- Datos del panel admin ---------- */
 const precio = v => v === '' || v == null ? '' : isNaN(v) ? String(v) : 'Desde $' + v;
@@ -55,7 +60,7 @@ function pinta(c) {
   pon('heroTitle', c.hero_titulo); pon('heroSub', c.hero_subtitulo);
   const t = tel(), bonito = /^593\d{9}$/.test(t) ? `+593 ${t.slice(3, 5)} ${t.slice(5, 8)} ${t.slice(8)}` : '+' + t;
   $$('[data-tel]').forEach(a => { a.href = 'tel:+' + t; a.textContent = bonito; });
-  if (c.email_contacto) $$('[data-correo]').forEach(a => { a.href = 'mailto:' + c.email_contacto; a.textContent = c.email_contacto; });
+  if (c.email_contacto && !/^info@agilmente/.test(c.email_contacto)) $$('[data-correo]').forEach(a => { a.href = 'mailto:' + c.email_contacto; a.textContent = c.email_contacto; });
   enlaces(); if (plano) detalle(plano.dataset.capa);
 }
 async function carga() {

@@ -26,7 +26,9 @@ const tabla = R => `<table class="tabla-precio"><caption>${R.todo ? 'Juego compl
 const texto = R => `${R.vis ? 'Vivienda de interés social sin losas, proyecto completo' : R.todo ? 'Juego completo' : R.filas.map(f => f.nombre).join(', ')}; ${m2(R.area)} m²; ${usd(R.sub)} + IVA = ${usd(R.total)} (anticipo ${usd(R.anticipo)}).`;
 const alcance = '<p>Recibes la documentación necesaria para cargar el proyecto en el municipio. No incluye el estudio de suelos ni el trámite municipal.</p>';
 const porM2 = id => { const todo = id === 'flash', c = todo ? TODOS.reduce((s, i) => s + PLANOS[i][1], 0) : PLANOS[id]?.[1]; return c ? `${usd(c * (100 - (todo ? DESC_TODO : DESC_WEB)) / 100)} por m²` : ''; };   // con el descuento de la web, para la portada
-window.PRECIOS = { calcula, texto, usd, suelos, porM2, TODOS, PLANOS, VIS, IVA };
+/* Lo mismo que cuentaProyecto en Proyectos.gs: la tarifa de interés social vale hasta 60 m². tarifa en centavos. */
+const deProyecto = (area, planos, tarifa) => { const R = calcula(area, planos ? planos.split(/[\s,]+/) : TODOS); if (!R || !(tarifa > 0 && R.area <= VIS.max)) return R; const iva = Math.round(tarifa * IVA / 100); return { ...R, sub: tarifa, iva, total: tarifa + iva }; };
+window.PRECIOS = { deProyecto, calcula, texto, usd, suelos, porM2, TODOS, PLANOS, VIS, IVA };
 
 const $ = s => document.querySelector(s);
 
@@ -34,11 +36,7 @@ const $ = s => document.querySelector(s);
 const pago = $('#cobro');
 if (pago) {
   const lee = k => { try { return sessionStorage.getItem(k) || ''; } catch (e) { return ''; } }, guarda = (k, v) => { try { sessionStorage.setItem(k, v); } catch (e) {} };
-  const pide = async d => {                                     // app.js se carga después: AGIL ya existe cuando se llama
-    const corte = new AbortController(), reloj = setTimeout(() => corte.abort(), 45000);
-    try { const r = await fetch(window.AGIL.API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(d), signal: corte.signal }); return await r.json(); }
-    catch (e) { return { status: 'error', codigo: 'red' }; } finally { clearTimeout(reloj); }
-  };
+  const pide = d => window.AGIL.pide(d);                        // app.js se carga después: AGIL ya existe cuando se llama
   const vuelta = new URLSearchParams(location.search), codigo = vuelta.get('clientTransactionId');
 
   const sin = t => { const s = $('#sinPedido'); s.hidden = false; if (t) $('p', s).textContent = t; };
@@ -97,7 +95,12 @@ if (pago) {
     let r; for (let i = 0; i < 3; i++) { r = await pide({ action: 'confirmarPago', id, codigo }); if (r.status === 'ok' || r.codigo === 'pedido') break; await new Promise(s => setTimeout(s, 2500)); }
     if (r.estado === 'Aprobado') {
       try { sessionStorage.removeItem('agilmente_pago'); } catch (e) {}
-      dice('Recibimos tu anticipo', `<p>Pagaste ${usd(r.anticipo)}. Un asesor te escribirá para empezar.</p><p>Al recibir tus planos pagas ${usd(r.saldo)}.</p><p>Código de tu pago: <b>${seguro}</b></p>${wa(`Hola ÁGILMENTE, ya pagué mi anticipo. Código: ${seguro}`)}`);
+      const esSaldo = r.concepto === 'Saldo', suyo = /^P[0-9A-F]{20}$/.test(r.proyecto || '') ? `https://agilmente.org/proyecto.html#${r.proyecto}` : '';
+      dice(esSaldo ? 'Recibimos tu pago' : 'Recibimos tu anticipo', (esSaldo ? `<p>Pagaste ${usd(r.anticipo)}. Tus planos definitivos ya están en tu proyecto.</p>` : `<p>Pagaste ${usd(r.anticipo)}. Un asesor te escribirá para ajustar tu casa contigo.</p>`) +
+        (suyo ? `<div class="condicion"><h2>Este es el enlace de tu proyecto</h2><p>${esSaldo ? 'Ahí descargas tus planos y queda el registro de los cambios.' : 'Guárdalo. Ahí ves los cambios que te propone tu asesor, los apruebas y sabes cuánto falta por pagar.'}</p><a class="btn" style="margin-top:12px" href="proyecto.html#${r.proyecto}">Abrir mi proyecto</a></div>` : `<p>El saldo es de ${usd(r.saldo)}.</p>`) +
+        `<p>Código de tu pago: <b>${seguro}</b></p>${wa(`Hola ÁGILMENTE, ya hice un pago. Código: ${seguro}${suyo ? `\nMi proyecto: ${suyo}` : ''}`)}`);
+    } else if (r.estado === 'Cancelado' && r.proyecto) {
+      dice('El pago no se completó', `<p>No se cobró nada. Puedes intentarlo otra vez desde tu proyecto.</p><a class="btn" href="proyecto.html#${String(r.proyecto).replace(/\W/g, '')}">Volver a mi proyecto</a>`);
     } else if (r.estado === 'Cancelado') {
       history.replaceState(null, '', 'pago.html'); dice('Paga tu anticipo', '<p class="aviso-pago">El pago no se completó y no se cobró nada. Puedes intentarlo otra vez.</p>'); muestraPedido();
     } else dice('No pudimos confirmar tu pago', `<p>No vuelvas a pagar todavía. Escríbenos con este código y lo revisamos: <b>${seguro}</b></p>${wa(`Hola ÁGILMENTE, no se confirmó mi pago. Código: ${seguro}`)}`);

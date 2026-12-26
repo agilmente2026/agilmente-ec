@@ -3,6 +3,9 @@
 const P = Plano, $ = (s, d = document) => d.querySelector(s), $$ = (s, d = document) => [...d.querySelectorAll(s)];
 const svg = $('#lienzo'), mesa = $('.mesa'), vivo = $('.plano-vivo'), quieto = matchMedia('(prefers-reduced-motion: reduce)'), movil = matchMedia('(max-width:999px),(max-height:520px)'), vertical = matchMedia('(max-width:559px),(max-width:999px) and (min-height:521px)'), panel = $('#panel');   // movil: el plano ocupa toda la pantalla y lo demás flota; vertical: de pie
 const g = Object.fromEntries('LHBCMESFT'.split('').map(k => [k, $('#g' + k)])), rayas = $('#rayas');
+/* Abierto desde un proyecto pagado: disenar.html?proyecto#d1…~P…~K…  La clave se saca de la dirección apenas se lee. */
+let proy = null; if (location.search === '?proyecto') { const h = /^#(d1[\w-]+)~(P[0-9A-F]{20})(?:~(K[0-9A-F]{20}))?$/.exec(location.hash); try { if (h) { sessionStorage.setItem('agilmente_proyecto', JSON.stringify({ p: h[2], k: h[3] || '' })); history.replaceState(null, '', '?proyecto#' + h[1]); } proy = JSON.parse(sessionStorage.getItem('agilmente_proyecto')); } catch (e) { if (h) proy = { p: h[2], k: h[3] || '' }; } }
+const quien = () => ({ proyecto: proy.p, ...(proy.k ? { clave: proy.k } : {}) }), aProyecto = () => { location.href = `proyecto.html#${proy.p}${proy.k ? '.' + proy.k : ''}`; };
 const GUARDA = 'agilmente_diseno', ENLACE = 'https://agilmente.org/disenar.html#d', m2 = v => v.toFixed(0), M = P.metros, tope = (v, a, b) => Math.max(a, Math.min(b, v)), coma = v => String(+v.toFixed(1)).replace('.', ',');
 let S, V, G, N, gran, z, avisos = [], lejos = [];             // el diseño y lo que se deduce de él. lejos: cuántos avisos hay en las otras plantas
 let paso = 1, sel = null, modo = null, tocado = false, hist = [], pos = -1;   // sel: { k:'c', id } cuarto, { k:'v', ... } vano, { k:'m', id, i } mueble, { k:'e', e, i } eje, { k:'n', i, j } columna. modo: 'p' o 'v' poniendo un vano, 'm' amoblando
@@ -728,13 +731,28 @@ function ficha() {
 }
 /* La cotización sale de los m² del diseño: cambia con cada ambiente que se agrega, se quita o se mueve. */
 let elegidos = [...PRECIOS.TODOS];
-const { usd } = PRECIOS, precioDe = (ids = elegidos) => S && P.plantas(S)[0].length ? PRECIOS.calcula(P.resumen(S).area, ids) : null;
+const { usd } = PRECIOS, precioDe = (ids = elegidos) => !S || !P.plantas(S)[0].length ? null : proy?.d ? PRECIOS.deProyecto(P.resumen(S).area, proy.d.planos, proy.d.tarifa) : PRECIOS.calcula(P.resumen(S).area, ids);
 function cuanto() {
   const c = paso > 1 && paso < 4 ? precioDe(PRECIOS.TODOS) : null, b = $('#cuanto');
-  $$('.cuanto-p').forEach(p => { p.hidden = !c; if (c) p.innerHTML = `Planos completos: <s>${usd(c.normal)}</s> <b>${usd(c.sub)}</b> + IVA`; });
-  b.hidden = !c || paso < 2; if (c) { b.innerHTML = `<b>${usd(c.sub)}</b> + IVA`; b.setAttribute('aria-label', `Planos completos, ${usd(c.sub)} más IVA. Ver mi cotización`); }
+  $$('.cuanto-p').forEach(p => { p.hidden = !c; if (c) p.innerHTML = proy ? `Total con este cambio: <b>${usd(c.total)}</b> con IVA` : `Planos completos: <s>${usd(c.normal)}</s> <b>${usd(c.sub)}</b> + IVA`; });
+  b.hidden = !c || paso < 2; if (c) { b.innerHTML = proy ? `<b>${usd(c.total)}</b> con IVA` : `<b>${usd(c.sub)}</b> + IVA`; b.setAttribute('aria-label', `Planos completos, ${usd(c.sub)} más IVA. Ver mi cotización`); }
 }
+function cotizaProyecto() {
+  const c = $('#cotiza'), d = proy.d, R = precioDe(), b = $('#siQuiero'), nota = $('#notaCambio')?.value || ''; $('#pregunta h2').textContent = 'Cambio en el proyecto'; $('#detalles').hidden = $('.guarda').hidden = true; mesa.dataset.hoja = 'larga';
+  if (!d) { c.innerHTML = `<p>${proy.falla ? 'No pudimos abrir el proyecto. Revisa tu conexión y vuelve a cargar la página.' : 'Abriendo el proyecto…'}</p>`; b.disabled = true; return; }
+  const vale = d.versiones.find(v => v.n === d.vale), saldo = R ? R.total - d.pagado : 0, cerrado = d.listo && d.saldo <= 0, base = d.versiones.find(v => v.n === d.espera) || vale, igual = base.diseno === enlace(true), falta = P.pendientes(S); b.textContent = 'Guardar y proponer este cambio'; b.disabled = !R || cerrado || igual;
+  c.innerHTML = !R ? '<p>Agrega ambientes a la casa.</p>' : `<dl class="cot"><div><dt>Área</dt><dd>${m2(vale.area)} → ${m2(R.area)} m²</dd></div><div><dt>Total con IVA</dt><dd>${usd(vale.total)} → ${usd(R.total)}</dd></div><div><dt>Pagado</dt><dd>${usd(d.pagado)}</dd></div><div class="total"><dt>${saldo < 0 ? 'Quedaría a favor' : 'Quedaría por pagar'}</dt><dd>${usd(Math.abs(saldo))}</dd></div></dl>` +
+    (cerrado ? '<p>Este proyecto ya está entregado. El diseño se puede ver, pero no cambiar.</p>' : igual ? '<p>Cambia algo en la casa para proponerlo.</p>' : `<label for="notaCambio"><b>¿Qué cambió y por qué?</b></label><textarea id="notaCambio" maxlength="500"></textarea>${falta ? `<p>El diseño tiene ${falta === 1 ? 'un aviso' : `${falta} avisos`} por revisar.</p>` : ''}<p>${d.rol === 'Asesor' ? 'El cliente' : 'Tu asesor'} debe aceptarlo para que valga.</p>`) + '<p class="aviso-pago" id="avisoCambio" role="alert" hidden></p><button type="button" class="enlace" id="alProyecto">Volver al proyecto sin guardar</button>';
+  if ($('#notaCambio')) $('#notaCambio').value = nota; $('#alProyecto').addEventListener('click', aProyecto);
+}
+async function guardaCambio() {
+  const b = $('#siQuiero'), R = precioDe(), av = $('#avisoCambio'), nota = $('#notaCambio').value.trim(); if (nota.length < 4) { av.hidden = false; av.textContent = 'Escribe qué cambió, para que quede en el registro.'; $('#notaCambio').focus(); return; }
+  b.disabled = true; b.textContent = 'Guardando…'; const r = await AGIL.pide({ action: 'guardarVersion', ...quien(), diseno: enlace(true), area: R.area, nota }); if (r.status === 'ok') return aProyecto();
+  b.disabled = false; b.textContent = 'Guardar y proponer este cambio'; av.hidden = false; av.textContent = r.codigo === 'cerrado' ? 'Este proyecto ya está entregado.' : r.codigo === 'igual' ? 'Este diseño es igual al último guardado.' : 'No pudimos guardar el cambio. Intenta de nuevo.';
+}
+if (proy) AGIL.pide({ action: 'verProyecto', ...quien() }).then(r => { if (r.status === 'ok') proy.d = r; else proy.falla = true; pideCuanto(); if (paso === 4) cotiza(); });
 function cotiza() {
+  if (proy) return cotizaProyecto();
   const R = precioDe(), T = precioDe(PRECIOS.TODOS), c = $('#cotiza'); $('#siQuiero').disabled = !R; if (!T) { c.innerHTML = '<p>Agrega ambientes a tu casa para ver el precio.</p>'; return; }
   const foco = c.contains(document.activeElement) ? document.activeElement.value : '', V = PRECIOS.VIS, social = S.np === 1 && T.area <= V.max && V.precio < T.sub;
   c.innerHTML = `<fieldset class="mas"><legend>Escoge tus planos</legend><div class="cot-planos">${PRECIOS.TODOS.map((id, i) => `<label><input type="checkbox" value="${id}"${elegidos.includes(id) ? ' checked' : ''}><span>${T.filas[i].nombre.replace('Planos ', '').replace(/^./, x => x.toUpperCase())}</span><b>${usd(T.filas[i].normal)}</b></label>`).join('')}</div></fieldset>` +
@@ -747,7 +765,7 @@ function cotiza() {
 $('#cotiza').addEventListener('change', e => { if (e.target.type !== 'checkbox') return; elegidos = $$('#cotiza input:checked').map(x => x.value); cotiza(); });
 function panel4() { const R = P.resumen(S); $('#tuCasa').textContent = `Tu casa: ${S.np > 1 ? `${S.np} plantas y ` : ''}${m2(R.area)} m² con ${P.lista(S).replace(/(\d) /g, '$1\u00a0')}.`; $('#enlaceD').value = enlace(true); cotiza(); }
 const arriba = () => { panel.scrollTop = 0; $('.panel>[data-p]:not([hidden])').scrollTop = 0; };
-$('#siQuiero').addEventListener('click', () => { pregunta.hidden = true; forma.hidden = false; mesa.classList.add('pide'); (movil.matches ? $('h2', forma) : $('#p_nombre')).focus({ preventScroll: true }); arriba(); });   // en el celular no se abre el teclado de golpe
+$('#siQuiero').addEventListener('click', () => { if (proy) return guardaCambio(); pregunta.hidden = true; forma.hidden = false; mesa.classList.add('pide'); (movil.matches ? $('h2', forma) : $('#p_nombre')).focus({ preventScroll: true }); arriba(); });   // en el celular no se abre el teclado de golpe
 const comparte = !!navigator.share && movil.matches; if (comparte) $('#copia').textContent = 'Compartir';
 $('#copia').addEventListener('click', async e => { const c = $('#enlaceD'), b = e.currentTarget; let ok = false; if (comparte) try { return await navigator.share({ title: 'Mi casa en ÁGILMENTE', url: c.value }); } catch (x) { if (x.name === 'AbortError') return; } try { await navigator.clipboard.writeText(c.value); ok = true; } catch (x) { c.select(); try { ok = document.execCommand('copy'); } catch (y) {} } b.textContent = ok ? 'Copiado' : 'Selecciónalo y cópialo'; setTimeout(() => b.textContent = comparte ? 'Compartir' : 'Copiar', 2600); });
 forma.addEventListener('submit', async e => {
