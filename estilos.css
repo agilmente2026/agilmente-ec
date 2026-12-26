@@ -1062,3 +1062,11 @@ fieldset.tramo+fieldset.tramo{margin-top:0}
 @media(min-width:1000px) and (min-height:521px){.mesa.pide{grid-template-rows:minmax(0,1fr)}}
 .ficha-a .lados-t{display:grid;grid-template-columns:1fr 1fr;gap:9px}
 @media(min-width:1000px) and (min-height:521px){.mesa .panel,#cajaLado{scrollbar-width:thin;scrollbar-color:var(--linea) transparent}}
+
+/* Ambientes en L: lo que un cuarto puede tomar */
+.lienzo .zona{cursor:pointer}
+.lienzo .zona rect{fill:rgba(91,196,238,.3);stroke:var(--celeste);stroke-width:2;stroke-dasharray:7 5;vector-effect:non-scaling-stroke}
+.lienzo .zona path{fill:none;stroke:#fff;stroke-width:3.5;stroke-linecap:round;vector-effect:non-scaling-stroke}
+.lienzo .zona.vecino rect{fill:rgba(255,200,60,.2);stroke:var(--amarillo)}
+.lienzo .zona:hover rect{fill:rgba(91,196,238,.5)}.lienzo .zona.vecino:hover rect{fill:rgba(255,200,60,.4)}
+.lienzo .zona:focus{outline:none}.teclas .lienzo .zona:focus rect{stroke:#fff;stroke-width:4;stroke-dasharray:none}
