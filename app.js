@@ -8,9 +8,6 @@ let cfg = {};
 
 /* ---------- WhatsApp ---------- */
 const MENSAJES = {
-  planos: 'Hola ÁGILMENTE, quiero cotizar planos.\n\nCantón: \nMedidas del terreno (frente x fondo): \nNúmero de pisos: ',
-  flash: 'Hola ÁGILMENTE, me interesan los Planos Flash en 48 horas.\n\nCantón: \nMedidas del terreno (frente x fondo): \nNúmero de pisos: ',
-  social: 'Hola ÁGILMENTE, quiero un asesor para una vivienda de interés social.\n\nCantón: \nÁrea aproximada (m²): ',
   articulo: 'Hola ÁGILMENTE, quiero publicar un artículo.\n\nÁrea: \nTema: \n¿Tengo datos o investigación previa?: '
 };
 const tel = () => String(cfg.telefono_whatsapp || '593963334582').replace(/\D/g, '');

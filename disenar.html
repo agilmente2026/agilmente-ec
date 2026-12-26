@@ -12,7 +12,7 @@
 <meta name="twitter:card" content="summary_large_image"><meta name="theme-color" content="#1C3472"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Diseña tu casa">
 <link rel="icon" href="favicon.svg" type="image/svg+xml"><link rel="icon" href="favicon.ico" sizes="48x48"><link rel="apple-touch-icon" href="favicon.png"><link rel="manifest" href="disenar.webmanifest">
 <link rel="preload" href="assets/montserrat.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="estilos.css?v=db97f50d">
+<link rel="stylesheet" href="estilos.css?v=7133dc2c">
 <link rel="preload" href="plano.js?v=7b8b1316" as="script">
 </head>
 <body class="taller">
@@ -53,25 +53,17 @@
   <div class="mando" id="mando" role="toolbar" aria-label="Opciones de lo elegido" hidden></div>
   <section class="panel" id="panel" aria-label="Controles">
     <div data-p="1">
-      <h2>¿Cuánto mide tu terreno?</h2>
-      <div class="lote-m"><div class="dato"><label for="frente">Frente<span class="amplio"> a la vía</span> (m)</label><input id="frente" inputmode="decimal" enterkeyhint="done" autocomplete="off" value="10,00"></div><div class="dato"><label for="fondo">Fondo (m)</label><input id="fondo" inputmode="decimal" enterkeyhint="done" autocomplete="off" value="20,00"></div>
-      <fieldset class="tramo cuantas"><legend><span class="amplio">¿De cuántas plantas?</span><span class="justo">Plantas</span></legend><div class="seg"><label><input type="radio" name="np" value="1" checked aria-label="Una planta"><span><b class="amplio">Una</b><b class="justo">1</b></span></label><label><input type="radio" name="np" value="2" aria-label="Dos plantas"><span><b class="amplio">Dos</b><b class="justo">2</b></span></label><label><input type="radio" name="np" value="3" aria-label="Tres plantas"><span><b class="amplio">Tres</b><b class="justo">3</b></span></label></div></fieldset></div>
-      <p class="nota mal" id="malLote" role="alert" hidden>El frente va de 5 a 40 m y el fondo de 6 a 100 m.</p>
-      <div id="cajaLado" hidden></div>
-      <details class="ajustes" id="ajustes" open><summary><b>Retiros y adosamiento</b><span id="cuentaRet"></span></summary>
-      <div class="cuerpo">
-      <fieldset class="tramo"><legend>Adosar la casa a</legend><div class="seg aprieta"><label><input type="radio" name="adosa" value="i" checked><span>Izquierda</span></label><label><input type="radio" name="adosa" value="d"><span>Derecha</span></label><label><input type="radio" name="adosa" value="id"><span>Los dos</span></label><label><input type="radio" name="adosa" value="n"><span>Ninguno</span></label></div></fieldset>
-      <fieldset class="tramo"><legend>¿Hay otra vía? Marca de qué lado</legend><div class="seg varias"><label><input type="checkbox" name="via" value="i"><span>Izquierda</span></label><label><input type="checkbox" name="via" value="d"><span>Derecha</span></label><label><input type="checkbox" name="via" value="p"><span>Atrás</span></label></div></fieldset>
-      <fieldset class="tramo"><legend>Retiros (m)</legend><div class="cuatro"><div class="dato"><label for="r_f">Frente</label><input id="r_f" inputmode="decimal" autocomplete="off" value="3,00"></div><div class="dato"><label for="r_p">Atrás</label><input id="r_p" inputmode="decimal" autocomplete="off" value="2,00"></div><div class="dato"><label for="r_i">Izquierda</label><input id="r_i" inputmode="decimal" autocomplete="off" value="0,00" disabled></div><div class="dato"><label for="r_d">Derecha</label><input id="r_d" inputmode="decimal" autocomplete="off" value="2,00"></div></div></fieldset>
-      <div class="altos" id="altos" hidden>
-        <fieldset class="tramo"><legend>Volados de las plantas altas (m)</legend><div class="cuatro"><div class="dato"><label for="v_f">Frente</label><input id="v_f" inputmode="decimal" autocomplete="off" value="1,00"></div><div class="dato"><label for="v_p">Atrás</label><input id="v_p" inputmode="decimal" autocomplete="off" value="0,00"></div><div class="dato"><label for="v_i">Izquierda</label><input id="v_i" inputmode="decimal" autocomplete="off" value="0,00" disabled></div><div class="dato"><label for="v_d">Derecha</label><input id="v_d" inputmode="decimal" autocomplete="off" value="0,00"></div></div></fieldset>
-        <fieldset class="tramo"><legend>Altura de piso a piso (m)</legend><div class="cuatro dos"><div class="dato"><label for="al_0">Planta baja</label><input id="al_0" inputmode="decimal" autocomplete="off" value="2,80"></div><div class="dato"><label for="al_1">Segunda planta</label><input id="al_1" inputmode="decimal" autocomplete="off" value="2,80"></div></div></fieldset>
+      <h2 class="oculto">Medidas de tu terreno</h2>
+      <div class="sueltos"><button type="button" class="pildora" id="anterior" hidden></button><button type="button" class="pildora" id="otros1" data-paso="1.5" hidden>Cambiar los ambientes</button></div>
+      <div class="encima" id="cajaLado" hidden></div>
+      <div class="encima estrecho" id="estrecho" role="status" hidden><p></p><button type="button" class="sec">Adosar a los dos costados</button></div>
+      <p class="encima mal" id="malLote" role="alert" hidden>El frente va de 5 a 40 m y el fondo de 6 a 100 m.</p>
+      <div class="muelle">
+        <div class="casilla mide"><label><span>Frente (m)</span><input id="frente" inputmode="decimal" enterkeyhint="done" autocomplete="off" value="10,00"></label><i aria-hidden="true">×</i><label><span>Fondo (m)</span><input id="fondo" inputmode="decimal" enterkeyhint="done" autocomplete="off" value="20,00"></label></div>
+        <fieldset class="casilla niveles"><legend class="oculto">Plantas de la casa</legend><span aria-hidden="true">Plantas</span><div><label><input type="radio" name="np" value="1" checked aria-label="Una planta"><span>1</span></label><label><input type="radio" name="np" value="2" aria-label="Dos plantas"><span>2</span></label><label><input type="radio" name="np" value="3" aria-label="Tres plantas"><span>3</span></label></div></fieldset>
+        <button type="button" class="casilla ret" id="abreRet" data-act="retiros" aria-expanded="false" aria-controls="cajaLado"><span>Retiros: quedan</span><b id="cuentaLote"></b></button>
+        <button type="button" class="btn" id="sigue1" data-paso="1.5">Elegir ambientes</button>
       </div>
-      <p class="nota">Retiros y volados son un punto de partida. Los tuyos dependen de la zona y se confirman con el informe de regulación de tu municipio.</p>
-      </div></details>
-      <button type="button" class="enlace" id="anterior" hidden></button>
-      <div class="estrecho" id="estrecho" role="status" hidden><p></p><button type="button" class="sec">Adosar a los dos costados</button></div>
-      <div class="sigue"><p id="cuentaLote"></p><button type="button" class="btn" id="sigue1" data-paso="1.5">Seguir con los ambientes</button><button type="button" class="enlace" id="otros1" data-paso="1.5" hidden>Cambiar los ambientes</button></div>
     </div>
     <div data-p="1.5" hidden>
       <div class="cab con-atras"><button type="button" class="atras" data-paso="1" aria-label="Volver al terreno"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><h2>¿Qué ambientes quieres?</h2></div>
@@ -117,6 +109,6 @@
     </div>
   </section>
 </main>
-<script src="app.js?v=049a8fb9"></script><script src="plano.js?v=7b8b1316"></script><script src="precios.js?v=a21309d0"></script><script src="disena.js?v=2ec59614"></script>
+<script src="app.js?v=e42d2ce6"></script><script src="plano.js?v=7b8b1316"></script><script src="precios.js?v=a21309d0"></script><script src="disena.js?v=f2a97eb7"></script>
 </body>
 </html>
