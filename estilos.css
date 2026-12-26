@@ -1090,3 +1090,4 @@ fieldset.tramo+fieldset.tramo{margin-top:0}
 .cot-planos .oferta{grid-column:2;margin:-7px 0 0;text-align:left;font-size:15px}
 @media(min-width:640px){.tabla-precio .oferta{white-space:nowrap}}
 @media(max-width:379px){.capas{grid-template-columns:1fr}.capas .oferta b{flex-basis:auto}}
+.py-avisa{border:2px solid var(--celeste)}.py-avisa .btn{align-self:flex-start;margin-top:12px}
