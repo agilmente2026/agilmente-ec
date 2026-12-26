@@ -1061,3 +1061,4 @@ fieldset.tramo+fieldset.tramo{margin-top:0}
 @media(max-width:345px){.mesa[data-paso="1"] .muelle .btn{padding-inline:4px;font-size:12.5px;white-space:normal;line-height:1.15}#cajaLado .lados span{font-size:12.5px;letter-spacing:-.02em}}
 @media(min-width:1000px) and (min-height:521px){.mesa.pide{grid-template-rows:minmax(0,1fr)}}
 .ficha-a .lados-t{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+@media(min-width:1000px) and (min-height:521px){.mesa .panel,#cajaLado{scrollbar-width:thin;scrollbar-color:var(--linea) transparent}}
