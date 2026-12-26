@@ -35,7 +35,7 @@ window.AGIL = { wa, enviar, pide, API };
 const precio = v => v === '' || v == null ? '' : isNaN(v) ? String(v) : 'Desde $' + v;
 function pinta(c) {
   cfg = c;
-  const lista = Array.isArray(c.servicios) ? c.servicios : [], conocidos = new Set();
+  const lista = Array.isArray(c.servicios) ? c.servicios : [], conocidos = new Set(['articulo']);   // los artículos tienen su propia página y su precio sale de precios.js
   $$('[data-id]').forEach(el => {
     const s = lista.find(x => x.id === el.dataset.id); if (!s) return;
     conocidos.add(s.id);
