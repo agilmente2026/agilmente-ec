@@ -82,19 +82,28 @@ if (pago) {
     if (!nombre.value) nombre.value = c.nombre || ''; if (!tel.value) tel.value = c.telefono || '';
     const rotulo = b.textContent = `Pagar ${usd(R.anticipo)} con tarjeta`, avisa = (t, foco) => { av.hidden = false; av.textContent = t; foco?.focus(); };
     const ERRORES = { precio: 'El precio cambió. Vuelve a cargar la página para ver el valor actual.', pagado: 'Este anticipo ya está pagado.', espera: 'Hay muchos pagos en este momento. Intenta de nuevo en unos minutos.', contacto: 'Revisa tu nombre y tu teléfono.' };
+    const completo = () => {                                    // las mismas condiciones para tarjeta, app y transferencia
+      if (nombre.value.trim().length < 3) return !!avisa('Escribe tu nombre para continuar.', nombre);
+      if (tel.value.replace(/\D/g, '').length < 7) return !!avisa('Escribe tu teléfono para continuar.', tel);
+      if (orden && !acuerdo.checked) return !!avisa('Marca que estás de acuerdo con el diseño para continuar.', acuerdo);
+      if (!ok.checked) return !!avisa('Marca la casilla del estudio de suelos para continuar.', ok);
+      if (!cancela.checked) return !!avisa('Marca la casilla sobre la cancelación para continuar.', cancela);
+      return true;
+    };
     const paga = async por => {
-      if (nombre.value.trim().length < 3) return avisa('Escribe tu nombre para continuar.', nombre);
-      if (tel.value.replace(/\D/g, '').length < 7) return avisa('Escribe tu teléfono para continuar.', tel);
-      if (orden && !acuerdo.checked) return avisa('Marca que estás de acuerdo con el diseño para continuar.', acuerdo);
-      if (!ok.checked) return avisa('Marca la casilla del estudio de suelos para continuar.', ok);
-      if (!cancela.checked) return avisa('Marca la casilla sobre la cancelación para continuar.', cancela);
+      if (!completo()) return;
       b.disabled = app.disabled = true; b.textContent = 'Abriendo Payphone…'; av.hidden = true;
       guarda('agilmente_cliente', JSON.stringify({ ...c, nombre: nombre.value.trim(), telefono: tel.value.trim() }));
       const r = await pide({ action: 'crearPago', ...(orden ? { orden, aceptaDiseno: true } : { diseno, area: R.area, canton }), visto: R.anticipo, nombre: nombre.value.trim(), telefono: tel.value.trim(), aceptaSuelos: true, aceptaCancelacion: true }), url = r[por] || r.tarjeta;
       if (r.status === 'ok' && /^https:\/\/([a-z0-9-]+\.)*payphonetodoesposible\.com\//i.test(url || '')) { location.href = url; return; }
       b.disabled = app.disabled = false; b.textContent = rotulo;
-      avisa(ERRORES[r.codigo] || 'No pudimos abrir Payphone y no se cobró nada. Intenta de nuevo o escríbenos por WhatsApp.');
+      avisa(ERRORES[r.codigo] || 'No pudimos abrir Payphone y no se cobró nada. Intenta de nuevo o paga por transferencia, aquí abajo.');
     };
+    $('#transfiere').addEventListener('click', e => {
+      if (!completo()) { e.preventDefault(); av.scrollIntoView({ block: 'center' }); return; }
+      const tipo = orden ? `Vivienda de interés social, código ${orden}` : 'Juego completo de planos';
+      e.currentTarget.href = window.AGIL.wa(['Hola ÁGILMENTE, quiero pagar mi anticipo por transferencia.', '', `Nombre: ${nombre.value.trim()}`, `Teléfono: ${tel.value.trim()}`, ...(canton ? [`Cantón: ${canton}`] : []), `Proyecto: ${tipo}, ${m2(R.area)} m²`, `Total con IVA: ${usd(R.total)}`, `Anticipo: ${usd(R.anticipo)}`, '', 'Entiendo que no incluye estudio de suelos y acepto las condiciones de cancelación.', '', `Mi diseño: ${diseno}`].join('\n'));
+    });
     b.addEventListener('click', () => paga('tarjeta')); app.addEventListener('click', () => paga('app'));
     [acuerdo, ok, cancela, nombre, tel].forEach(e => e.addEventListener('input', () => { av.hidden = true; }));
     addEventListener('pageshow', e => { if (e.persisted) { b.disabled = app.disabled = false; b.textContent = rotulo; } });   // volvió con «Atrás»
