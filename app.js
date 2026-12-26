@@ -26,7 +26,7 @@ async function enviar(d) {
     return r.ok && !j.error && j.success !== false && !/err|fail/i.test(j.status || '');
   } catch (e) { return false; } finally { clearTimeout(reloj); }
 }
-window.AGIL = { wa, enviar };
+window.AGIL = { wa, enviar, API };
 
 /* ---------- Datos del panel admin ---------- */
 const precio = v => v === '' || v == null ? '' : isNaN(v) ? String(v) : 'Desde $' + v;
@@ -187,6 +187,7 @@ if (form) {
     const d = { action: 'saveLead' };
     new FormData(form).forEach((v, k) => { if (k === 'website_url') return; d[k] = d[k] ? d[k] + ', ' + v : v; });
     for (const k in d) d[k] = String(d[k]).replace(/<[^>]*>/g, '').trim().substring(0, 500);
+    const R = window.PRECIOS?.actual; if (R) d.comentarios = (window.PRECIOS.texto(R) + (d.comentarios ? ' ' + d.comentarios : '')).substring(0, 500);   // el precio viaja en Comentarios, que ya tiene su columna
     return d;
   };
   const resumen = d => {
@@ -197,7 +198,7 @@ if (form) {
   form.addEventListener('submit', async e => {
     e.preventDefault(); if (form.website_url.value) return;
     const d = datos(); boton.disabled = true; boton.textContent = 'Enviando…'; estado.hidden = true;
-    if (await enviar(d)) { form.hidden = true; $('[data-resumen]', listo).href = resumen(d); listo.hidden = false; listo.focus(); scrollTo({ top: 0 }); }
+    if (await enviar(d)) { form.hidden = true; $('[data-resumen]', listo).href = resumen(d); window.PRECIOS?.alEnviar?.(d); listo.hidden = false; listo.focus(); scrollTo({ top: 0 }); }
     else { $('[data-resumen]', estado).href = resumen(d); estado.hidden = false; estado.scrollIntoView({ block: 'center' }); }
     boton.disabled = false; boton.textContent = rotulo;
   });

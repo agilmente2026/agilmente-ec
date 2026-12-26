@@ -12,7 +12,7 @@
 <meta name="twitter:card" content="summary_large_image"><meta name="theme-color" content="#ffffff">
 <link rel="icon" href="favicon.svg" type="image/svg+xml"><link rel="icon" href="favicon.ico" sizes="48x48"><link rel="apple-touch-icon" href="favicon.png"><link rel="manifest" href="site.webmanifest">
 <link rel="preload" href="assets/montserrat.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="estilos.css?v=a407707b">
+<link rel="stylesheet" href="estilos.css?v=27f898e4">
 </head>
 <body>
 <a class="saltar" href="#contenido">Ir al contenido</a>
@@ -46,6 +46,14 @@
         <div class="c" role="group" aria-labelledby="t_espacios"><span class="tit" id="t_espacios">Espacios adicionales <i>(opcional)</i></span><div class="ops" data-n="Espacios adicionales" data-k="espacios"><label><input type="checkbox" id="espacios_0" name="espacios" value="Garaje"><span>Garaje</span></label><label><input type="checkbox" id="espacios_1" name="espacios" value="Terraza"><span>Terraza</span></label><label><input type="checkbox" id="espacios_2" name="espacios" value="Local comercial"><span>Local</span></label><label><input type="checkbox" id="espacios_3" name="espacios" value="Patio"><span>Patio</span></label><label><input type="checkbox" id="espacios_4" name="espacios" value="Lavandería"><span>Lavandería</span></label><label><input type="checkbox" id="espacios_5" name="espacios" value="Cuarto servicio"><span>Cuarto de servicio</span></label></div></div>
         <div class="c" role="group" aria-labelledby="t_urgencia"><span class="tit" id="t_urgencia">¿Para cuándo lo necesitas? <i>(opcional)</i></span><div class="ops" data-n="Urgencia" data-k="urgencia"><label><input type="radio" id="urgencia_0" name="urgencia" value="48h"><span>48 horas</span></label><label><input type="radio" id="urgencia_1" name="urgencia" value="1 sem"><span>1 semana</span></label><label><input type="radio" id="urgencia_2" name="urgencia" value="2 sem"><span>2 semanas</span></label><label><input type="radio" id="urgencia_3" name="urgencia" value="Sin prisa"><span>Sin prisa</span></label></div></div>
       </fieldset>
+      <fieldset><legend>Tus planos y su precio</legend>
+        <div class="c"><label for="area_const">Área de construcción (m²) <i>(opcional)</i></label><input id="area_const" inputmode="decimal" autocomplete="off" aria-describedby="ayudaArea"><p class="aviso" id="ayudaArea">Suma todas las plantas. Si no la sabes, <a href="disenar.html">diseña tu casa</a> y te la calcula, o envía la solicitud sin este dato.</p></div>
+        <div class="c" role="group" aria-labelledby="t_planos"><span class="tit" id="t_planos">¿Qué planos necesitas?</span><div class="lista-planos">
+          <label class="todo"><input type="checkbox" id="todosPlanos" checked><span><b>Juego completo</b>35 % de descuento, con presupuesto de construcción y cronograma valorado</span></label>
+          <label><input type="checkbox" data-plano="arq" checked><span><b>Arquitectónicos</b>$5 por m²</span></label><label><input type="checkbox" data-plano="estr" checked><span><b>Estructurales y memoria de cálculo</b>$3 por m²</span></label><label><input type="checkbox" data-plano="elec" checked><span><b>Eléctricos</b>$2 por m²</span></label><label><input type="checkbox" data-plano="hidro" checked><span><b>Hidrosanitarios</b>$2 por m²</span></label></div></div>
+        <div class="c lista-planos"><label class="todo"><input type="checkbox" id="interesSocial"><span><b>Vivienda de interés social: $300 + IVA</b>Proyecto completo para una casa de hasta 60 m², sin losas. Un asesor la define contigo. No incluye estudio de suelos ni trámite en el municipio.</span></label></div>
+        <div class="cuenta-caja" id="cuentaPlanos" aria-live="polite"></div>
+      </fieldset>
       <fieldset><legend>Extras</legend>
         <div class="c" role="group" aria-labelledby="t_subir_proyecto"><span class="tit" id="t_subir_proyecto">Trámite en el municipio <i>(opcional)</i></span><div class="ops" data-n="Ayuda para subir al municipio" data-k="subir_proyecto"><label><input type="checkbox" id="subir_proyecto_0" name="subir_proyecto" value="Sí"><span>Quiero ayuda para subirlo (+$50)</span></label></div></div>
         <div class="c"><label for="comentarios">Comentarios <i>(opcional)</i></label><textarea id="comentarios" name="comentarios" data-n="Comentarios" maxlength="500"></textarea></div>
@@ -66,6 +74,7 @@
   </div>
   <small>© 2026 Ágilmente. Manabí, Ecuador.</small>
 </footer>
-<script src="app.js?v=e43c2844"></script>
+<script src="precios.js?v=1741c09a"></script>
+<script src="app.js?v=f854b0e0"></script>
 </body>
 </html>

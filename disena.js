@@ -724,7 +724,7 @@ function ficha() {
   const breve = `Terreno ${M(S.a)}×${M(S.b)} m; retiros: ${lados_()}. ${S.np > 1 ? `${S.np} plantas (${R.areas.map(m2).join('+')} m²)` : `${m2(R.area)} m²`}: ${P.lista(S)}.${S.np > 1 ? ` Escalera ${TIPO_ES[S.es.t]}.` : ''} ${C.K.length} columnas ${S.co.join('×')} cm.`;
   return { R, C, breve, texto: `Terreno ${M(S.a)} × ${M(S.b)} m; retiros: ${lados_()}. ${S.np > 1 ? `${S.np} plantas, ${R.areas.map(m2).join(' + ')} m²` : `${m2(R.area)} m²`}: ${P.lista(S)}. ${S.np > 1 ? `Escalera ${TIPO_ES[S.es.t]} de ${M(S.es.an)} m${S.es.b ? ` con ${S.es.b === 1 ? (bajo_()?.lleno ? 'baño completo' : 'medio baño') : 'bodega'} debajo` : ''}; pisos de ${S.al.slice(0, S.np - 1).map(v => M(v)).join(' y ')} m${vue ? `; volados: ${vue}` : ''}. ` : ''}${C.K.length} columnas de ${S.co.join('×')} cm; paredes de ${S.pa.join(' y ')} cm.` };
 }
-function panel4() { const R = P.resumen(S); $('#tuCasa').textContent = `Tu casa: ${S.np > 1 ? `${S.np} plantas y ` : ''}${m2(R.area)} m² con ${P.lista(S).replace(/(\d) /g, '$1\u00a0')}.`; $('#enlaceD').value = enlace(true); }
+function panel4() { const R = P.resumen(S); $('#tuCasa').textContent = `Tu casa: ${S.np > 1 ? `${S.np} plantas y ` : ''}${m2(R.area)} m² con ${P.lista(S).replace(/(\d) /g, '$1\u00a0')}.`; $('#enlaceD').value = enlace(true); const c = PRECIOS.calcula(R.area, PRECIOS.TODOS); $('#precioD').textContent = c ? `${PRECIOS.usd(c.sub)} + IVA` : ''; }
 const arriba = () => { panel.scrollTop = 0; $('.panel>[data-p]:not([hidden])').scrollTop = 0; };
 $('#siQuiero').addEventListener('click', () => { pregunta.hidden = true; forma.hidden = false; mesa.classList.add('pide'); (movil.matches ? $('h2', forma) : $('#p_nombre')).focus({ preventScroll: true }); arriba(); });   // en el celular no se abre el teclado de golpe
 const comparte = !!navigator.share && movil.matches; if (comparte) $('#copia').textContent = 'Compartir';
@@ -735,7 +735,11 @@ forma.addEventListener('submit', async e => {
   const d = { action: 'saveLead', nombre: v('nombre'), cedula: '', telefono: v('telefono'), email: v('email'), canton: v('canton'), frente: String(S.a / 100), fondo: String(S.b / 100), terreno_regular: '', pisos: String(S.np), dormitorios: String(n.dormitorio || 0), banos: String((n.bano || 0) + (n.medio || 0)), espacios: extra, urgencia: '', subir_proyecto: 'Sí', comentarios: `${corto} ${f.breve}`.substring(0, Math.max(500, corto.length)), servicio: 'Planos' };
   const w = AGIL.wa(['Hola ÁGILMENTE, diseñé mi casa en su web y quiero mis planos aprobados.', '', `Nombre: ${d.nombre}`, `Teléfono: ${d.telefono}`, `Cantón: ${d.canton}`, f.texto, '', `Mi diseño: ${enlace(true)}`].join('\n'));
   $$('[data-wa-d]').forEach(a => a.href = w); boton.disabled = true; boton.textContent = 'Enviando…'; estado.hidden = true; const ok = await AGIL.enviar(d); boton.disabled = false; boton.textContent = rot;
-  if (ok) { forma.hidden = true; hecho.hidden = false; hecho.focus({ preventScroll: true }); arriba(); } else { estado.hidden = false; estado.scrollIntoView({ block: 'nearest' }); }
+  if (ok) {                                                     // solo se paga un diseño terminado; con algo por corregir, primero lo ve un asesor
+    const c = PRECIOS.calcula(f.R.area, PRECIOS.TODOS), falta = P.pendientes(S), q = enlace(true).split('#')[1]; $('#pagaD').hidden = !c; $('#irPago').hidden = !!falta;
+    if (c) $('#cuentaD').textContent = falta ? 'Tu diseño tiene puntos por revisar. Un asesor los ve contigo antes del pago.' : `Tus planos completos cuestan ${PRECIOS.usd(c.total)} con IVA. Si quieres empezar ya, paga el 50 % de anticipo.`;
+    $('#irPago').textContent = c ? `Pagar anticipo de ${PRECIOS.usd(c.anticipo)}` : ''; $('#irPago').href = 'pago.html#' + q; try { sessionStorage.setItem('agilmente_pago', q); sessionStorage.setItem('agilmente_cliente', JSON.stringify({ nombre: d.nombre, telefono: d.telefono, canton: d.canton })); } catch (x) {}
+    forma.hidden = true; hecho.hidden = false; hecho.focus({ preventScroll: true }); arriba(); } else { estado.hidden = false; estado.scrollIntoView({ block: 'nearest' }); }
 });
 
 /* ---------- Pasos ---------- */
