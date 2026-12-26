@@ -2,6 +2,8 @@
    Todo en centavos, para que lo que se muestra y lo que se cobra sean el mismo número. */
 {
 const PLANOS = { arq: ['Planos arquitectónicos', 500], estr: ['Planos estructurales y memoria de cálculo', 300], elec: ['Planos eléctricos', 200], hidro: ['Planos hidrosanitarios', 200] };
+const MARGEN = 20;   // cuánto puede variar el área después del anticipo, en %. La misma cifra está en Pagos.gs
+const rango = a => [Math.ceil(a * (100 - MARGEN)) / 100, Math.floor(a * (100 + MARGEN)) / 100];
 const DESC_WEB = 25, DESC_TODO = 35, IVA = 15, EXIGEN_SUELOS = ['Portoviejo', 'Manta'];
 const VIS = { max: 60, precio: 30000 };   // vivienda de interés social sin losas: proyecto completo, sin IVA. La misma tabla está en Pagos.gs, que es la que cobra
 const TODOS = Object.keys(PLANOS);
@@ -24,13 +26,13 @@ const tabla = R => `<table class="tabla-precio"><caption>${R.todo ? 'Juego compl
   <tr class="menos"><th scope="row">${R.vis ? 'Precio preferencial, vivienda de interés social' : `Ahorras ${R.desc} % ${R.todo ? 'por el juego completo' : 'por contratar en la web'}`}</th><td>${R.vis ? '−' : ''}${usd(R.normal - R.sub)}</td></tr>${R.todo && !R.vis ? '<tr class="menos"><th scope="row">Presupuesto de construcción y cronograma valorado</th><td>Incluidos</td></tr>' : ''}
   <tr><th scope="row">Subtotal</th><td>${usd(R.sub)}</td></tr><tr><th scope="row">IVA ${IVA} %</th><td>${usd(R.iva)}</td></tr><tr class="total"><th scope="row">Total</th><td>${usd(R.total)}</td></tr></tbody></table>`;
 const texto = R => `${R.vis ? 'Vivienda de interés social sin losas, proyecto completo' : R.todo ? 'Juego completo' : R.filas.map(f => f.nombre).join(', ')}; ${m2(R.area)} m²; ${usd(R.sub)} + IVA = ${usd(R.total)} (anticipo ${usd(R.anticipo)}).`;
-const alcance = '<p>Recibes la documentación necesaria para cargar el proyecto en el municipio. No incluye el estudio de suelos ni el trámite municipal.</p>';
+const alcance = '<p>Recibes la documentación necesaria para cargar el proyecto en el municipio. No incluye el estudio de suelos ni el trámite municipal. Los planos y las actas de responsabilidad van firmados por el técnico asistente responsable.</p>';
 /* Tarifa normal tachada, descuento y precio de ahora. */
 const oferta = (antes, desc, ahora) => `<s><i class="solo-voz">Antes </i>${antes}</s> <em>−${desc} %</em> <b>${ahora}</b>`;
 const porM2 = id => { const todo = id === 'flash', c = todo ? TODOS.reduce((s, i) => s + PLANOS[i][1], 0) : PLANOS[id]?.[1], d = todo ? DESC_TODO : DESC_WEB; return c ? oferta(usd(c), d, `Ahora ${usd(c * (100 - d) / 100)} por m²`) : ''; };   // para la portada
 /* Lo mismo que cuentaProyecto en Proyectos.gs: la tarifa de interés social vale hasta 60 m². tarifa en centavos. */
 const deProyecto = (area, planos, tarifa) => { const R = calcula(area, planos ? planos.split(/[\s,]+/) : TODOS); if (!R || !(tarifa > 0 && R.area <= VIS.max)) return R; const iva = Math.round(tarifa * IVA / 100); return { ...R, sub: tarifa, iva, total: tarifa + iva }; };
-window.PRECIOS = { deProyecto, calcula, texto, usd, suelos, porM2, oferta, DESC_WEB, DESC_TODO, TODOS, PLANOS, VIS, IVA };
+window.PRECIOS = { MARGEN, rango, deProyecto, calcula, texto, usd, suelos, porM2, oferta, DESC_WEB, DESC_TODO, TODOS, PLANOS, VIS, IVA };
 
 const $ = s => document.querySelector(s);
 
@@ -59,23 +61,27 @@ if (pago) {
     }
     guarda('agilmente_pago', q); pago.hidden = false; $('#verDiseno').href = 'disenar.html#' + diseno.split('#')[1];
     $('#hoy').textContent = usd(R.anticipo); $('#luego').textContent = usd(R.saldo); $('#suelosPago').innerHTML = suelos(canton, !!orden || R.lista.includes('estr'));
+    { const [a, b] = rango(R.area); $('#margenPago').textContent = `Pagas el anticipo por una casa de ${m2(R.area)} m². Después se puede ajustar el diseño, pero el área final debe quedar entre ${m2(a)} y ${m2(b)} m², es decir, hasta un ${MARGEN} % menos o más.`; }
+    const fId = $('#facId'), fCo = $('#facCorreo'), fNo = $('#facNombre'), fDi = $('#facDir'), factura = () => ({ id: fId.value.trim(), nombre: fNo.value.trim() || nombre.value.trim(), correo: fCo.value.trim(), direccion: fDi.value.trim() });
     const acuerdo = $('#acuerdo'), ok = $('#entiendo'), cancela = $('#cancela'), nombre = $('#pagoNombre'), tel = $('#pagoTelefono'), b = $('#pagar'), app = $('#pagarApp'), av = $('#avisoPago');
     if (!nombre.value) nombre.value = c.nombre || ''; if (!tel.value) tel.value = c.telefono || '';
     const rotulo = b.textContent = `Pagar ${usd(R.anticipo)} con tarjeta`, avisa = (t, foco) => { av.hidden = false; av.textContent = t; foco?.focus(); };
-    const ERRORES = { precio: 'El precio cambió. Vuelve a cargar la página para ver el valor actual.', pagado: 'Este anticipo ya está pagado.', espera: 'Hay muchos pagos en este momento. Intenta de nuevo en unos minutos.', contacto: 'Revisa tu nombre y tu teléfono.' };
+    const ERRORES = { precio: 'El precio cambió. Vuelve a cargar la página para ver el valor actual.', pagado: 'Este anticipo ya está pagado.', espera: 'Hay muchos pagos en este momento. Intenta de nuevo en unos minutos.', contacto: 'Revisa tu nombre y tu teléfono.', pedido: 'No pudimos comprobar los m² de tu diseño. Vuelve a abrirlo en el diseñador e intenta otra vez.' };
     const completo = () => {                                    // las mismas condiciones para tarjeta, app y transferencia
       if (nombre.value.trim().length < 3) return !!avisa('Escribe tu nombre para continuar.', nombre);
       if (tel.value.replace(/\D/g, '').length < 7) return !!avisa('Escribe tu teléfono para continuar.', tel);
+      { const i = fId.value.replace(/[^0-9a-z]/gi, ''), n = /^\d+$/.test(i) ? i.length === 10 || i.length === 13 : i.length >= 5; if (!n) return !!avisa('Revisa la cédula, el RUC o el pasaporte para tu factura.', fId); }
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(fCo.value.trim())) return !!avisa('Escribe el correo donde quieres recibir tu factura.', fCo);
       if (orden && !acuerdo.checked) return !!avisa('Marca que estás de acuerdo con el diseño para continuar.', acuerdo);
       if (!ok.checked) return !!avisa('Marca la casilla del estudio de suelos para continuar.', ok);
-      if (!cancela.checked) return !!avisa('Marca la casilla sobre la cancelación para continuar.', cancela);
+      if (!cancela.checked) return !!avisa('Marca la casilla de cancelación y cambios de área para continuar.', cancela);
       return true;
     };
     const paga = async por => {
       if (!completo()) return;
       b.disabled = app.disabled = true; b.textContent = 'Abriendo Payphone…'; av.hidden = true;
       guarda('agilmente_cliente', JSON.stringify({ ...c, nombre: nombre.value.trim(), telefono: tel.value.trim() }));
-      const r = await pide({ action: 'crearPago', ...(orden ? { orden, aceptaDiseno: true } : { diseno, area: R.area, planos: R.lista, canton }), visto: R.anticipo, nombre: nombre.value.trim(), telefono: tel.value.trim(), aceptaSuelos: true, aceptaCancelacion: true }), url = r[por] || r.tarjeta;
+      const r = await pide({ action: 'crearPago', ...(orden ? { orden, aceptaDiseno: true } : { diseno, area: R.area, planos: R.lista, canton }), visto: R.anticipo, nombre: nombre.value.trim(), telefono: tel.value.trim(), aceptaSuelos: true, aceptaCancelacion: true, aceptaMargen: true, factura: factura() }), url = r[por] || r.tarjeta;
       if (r.status === 'ok' && /^https:\/\/([a-z0-9-]+\.)*payphonetodoesposible\.com\//i.test(url || '')) { location.href = url; return; }
       b.disabled = app.disabled = false; b.textContent = rotulo;
       avisa(ERRORES[r.codigo] || 'No pudimos abrir Payphone y no se cobró nada. Intenta de nuevo o paga por transferencia, aquí abajo.');
@@ -83,10 +89,10 @@ if (pago) {
     $('#transfiere').addEventListener('click', e => {
       if (!completo()) { e.preventDefault(); av.scrollIntoView({ block: 'center' }); return; }
       const tipo = orden ? `Vivienda de interés social, código ${orden}` : R.todo ? 'Juego completo de planos' : R.filas.map(f => f.nombre).join(', ');
-      e.currentTarget.href = window.AGIL.wa(['Hola ÁGILMENTE, quiero pagar mi anticipo por transferencia.', '', `Nombre: ${nombre.value.trim()}`, `Teléfono: ${tel.value.trim()}`, ...(canton ? [`Cantón: ${canton}`] : []), `Proyecto: ${tipo}, ${m2(R.area)} m²`, `Total con IVA: ${usd(R.total)}`, `Anticipo: ${usd(R.anticipo)}`, '', 'Entiendo que no incluye estudio de suelos y acepto las condiciones de cancelación.', '', `Mi diseño: ${diseno}`].join('\n'));
+      e.currentTarget.href = window.AGIL.wa(['Hola ÁGILMENTE, quiero pagar mi anticipo por transferencia.', '', `Nombre: ${nombre.value.trim()}`, `Teléfono: ${tel.value.trim()}`, ...(canton ? [`Cantón: ${canton}`] : []), `Proyecto: ${tipo}, ${m2(R.area)} m²`, `Total con IVA: ${usd(R.total)}`, `Anticipo: ${usd(R.anticipo)}`, '', ...(f => ['Datos para mi factura:', `${f.id}, ${f.nombre}, ${f.correo}${f.direccion ? ', ' + f.direccion : ''}`])(factura()), '', 'Entiendo que no incluye estudio de suelos y acepto las condiciones de cancelación y de cambios de área.', '', `Mi diseño: ${diseno}`].join('\n'));
     });
     b.addEventListener('click', () => paga('tarjeta')); app.addEventListener('click', () => paga('app'));
-    [acuerdo, ok, cancela, nombre, tel].forEach(e => e.addEventListener('input', () => { av.hidden = true; }));
+    [acuerdo, ok, cancela, nombre, tel, fId, fCo].forEach(e => e.addEventListener('input', () => { av.hidden = true; }));
     addEventListener('pageshow', e => { if (e.persisted) { b.disabled = app.disabled = false; b.textContent = rotulo; } });   // volvió con «Atrás»
   };
 
@@ -98,7 +104,7 @@ if (pago) {
     if (r.estado === 'Aprobado') {
       try { sessionStorage.removeItem('agilmente_pago'); } catch (e) {}
       const esSaldo = r.concepto === 'Saldo', suyo = /^P[0-9A-F]{20}$/.test(r.proyecto || '') ? `https://agilmente.org/proyecto.html#${r.proyecto}` : '';
-      dice(esSaldo ? 'Recibimos tu pago' : 'Recibimos tu anticipo', (esSaldo ? `<p>Pagaste ${usd(r.anticipo)}. Tus planos definitivos ya están en tu proyecto.</p>` : `<p>Pagaste ${usd(r.anticipo)}. Un asesor te escribirá para ajustar tu casa contigo.</p>`) +
+      dice(esSaldo ? 'Recibimos tu pago' : 'Recibimos tu anticipo', (esSaldo ? `<p>Pagaste ${usd(r.anticipo)}. Tus planos definitivos ya están en tu proyecto.</p><p>Con tu pago final confirmado, emitimos tu factura electrónica por el valor total. Te llega al correo que nos diste.</p>` : `<p>Pagaste ${usd(r.anticipo)}. Un asesor te escribirá para ajustar tu casa contigo. El plazo de tu proyecto empieza a contar hoy.</p><p>Tu factura se emite después de confirmar tu pago final.</p>`) +
         (suyo ? `<div class="condicion"><h2>Este es el enlace de tu proyecto</h2><p>${esSaldo ? 'Ahí descargas tus planos y queda el registro de los cambios.' : 'Guárdalo. Ahí ves los cambios que te propone tu asesor, los apruebas y sabes cuánto falta por pagar.'}</p><a class="btn" style="margin-top:12px" href="proyecto.html#${r.proyecto}">Abrir mi proyecto</a></div>` : `<p>El saldo es de ${usd(r.saldo)}.</p>`) +
         `<p>Código de tu pago: <b>${seguro}</b></p>${wa(`Hola ÁGILMENTE, ya hice un pago. Código: ${seguro}${suyo ? `\nMi proyecto: ${suyo}` : ''}`)}`);
     } else if (r.estado === 'Cancelado' && r.proyecto) {

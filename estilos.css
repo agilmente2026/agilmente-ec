@@ -120,6 +120,7 @@ svg{display:block}
 .publicar{background:var(--celeste);color:var(--noche);padding:clamp(48px,7vw,96px) var(--m)}
 .publicar .rej{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);grid-template-areas:"hoja tit" "hoja inc" "hoja acc";grid-template-rows:auto auto 1fr;column-gap:clamp(32px,6vw,96px)}
 .publicar header{grid-area:tit}
+.publicar h1{font-size:clamp(34px,4.6vw,60px)}
 .publicar header p{margin-top:16px;max-width:36em}
 .art{grid-area:hoja;align-self:center;justify-self:center;width:min(100%,440px);height:auto;fill:none;stroke:var(--marino);stroke-linecap:round;overflow:visible}
 .art .hoja{fill:#fff;stroke:none}.art .doblez{fill:var(--bruma);stroke:none}
@@ -172,7 +173,7 @@ svg{display:block}
 .lado.a{background:var(--rejilla),var(--marino);color:#fff}
 .lado.b{background:var(--celeste);color:var(--noche)}
 .lado .fijo{position:sticky;top:calc(var(--nav) + 40px)}
-.lado h1{font-size:clamp(36px,4.4vw,60px)}
+.lado h1,.lado h2{font-size:clamp(36px,4.4vw,60px)}
 .lado p{margin-top:14px;max-width:26em}
 .lado .btn{margin-top:20px}
 .lado .marca{width:min(100%,360px);height:auto;margin-top:clamp(28px,5vw,64px);overflow:visible}
@@ -1091,3 +1092,30 @@ fieldset.tramo+fieldset.tramo{margin-top:0}
 @media(min-width:640px){.tabla-precio .oferta{white-space:nowrap}}
 @media(max-width:379px){.capas{grid-template-columns:1fr}.capas .oferta b{flex-basis:auto}}
 .py-avisa{border:2px solid var(--celeste)}.py-avisa .btn{align-self:flex-start;margin-top:12px}
+
+/* Datos de factura y política de privacidad */
+.factura{display:grid;gap:12px;padding:18px;border:2px solid var(--celeste);border-radius:14px}.factura h2,.legal h2{font-size:21px;color:var(--marino)}.factura .c{margin:0}
+.factura ul,.legal ul{margin:0;padding-left:20px;display:grid;gap:7px;line-height:1.5}.legal h2{margin-top:26px}.legal p,.legal ul{margin-top:10px}.legal a{overflow-wrap:anywhere}
+.condicion p+p{margin-top:8px}
+.factura .par{gap:12px}.factura ul{list-style:disc}.legal ul{list-style:disc}
+
+/* Dos servicios, cada uno con su página: la franja de arriba lleva de uno a otro */
+.negocios{display:flex;gap:4px;padding:0 var(--m);background:var(--noche);font-size:14.5px;font-weight:700}
+.negocios a{display:inline-flex;align-items:center;min-height:40px;padding:0 14px;color:var(--bruma);text-decoration:none;border-bottom:3px solid transparent}
+.negocios a:first-child{margin-left:-14px}.negocios a:hover{color:#fff}.negocios a[aria-current]{color:#fff;border-color:var(--celeste)}
+.inicio{--h:clamp(430px,calc(100svh - var(--nav) - 40px),660px);--u:calc(var(--h)/300);display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);min-height:var(--h);overflow:clip}
+.inicio .txt{position:relative;z-index:2;align-self:center;padding:32px 0 32px var(--m);max-width:660px}
+.inicio h1{font-size:clamp(36px,min(4.7vw,9vh),66px);line-height:1.02;letter-spacing:-.03em;color:var(--marino)}
+.inicio p{margin-top:18px;max-width:29em;font-size:18px;color:var(--texto)}
+.inicio .acc{display:flex;flex-wrap:wrap;align-items:center;gap:10px 20px;margin-top:26px}.inicio .precio{font-size:18px;white-space:normal}.inicio .enlace{display:inline-block;margin-top:20px}
+.inicio .vista{position:relative;display:flex;align-items:flex-end;color:#fff}
+.inicio .hemi{background:var(--rejilla),var(--marino);clip-path:polygon(calc(90*var(--u)) 0,100% 0,100% 100%,0 100%,calc(78*var(--u)) 45%,calc(20*var(--u)) 45%)}
+.inicio .dibujo{position:absolute;right:0;bottom:0;width:calc(100% - 26*var(--u));height:78%;min-height:0;clip-path:polygon(calc(66*var(--u)) -60%,100% -60%,100% 110%,-2% 110%,calc(50*var(--u)) 42%)}
+@media(max-width:999px){
+  .inicio{display:block;min-height:0}.inicio .txt{padding:22px var(--m) 26px;max-width:none}.inicio p{margin-top:12px;font-size:17px}.inicio .acc{margin-top:18px}
+  .inicio .vista{height:clamp(190px,46vw,330px);--k:clamp(34px,7vw,56px)}
+  .inicio .hemi{clip-path:polygon(0 var(--k),60% 0,60% calc(var(--k) - 6px),100% calc(var(--k) - 22px),100% 100%,0 100%)}
+  .inicio .dibujo{width:100%;height:66%;clip-path:none}
+}
+@media(max-width:480px){.negocios{padding-inline:calc(var(--m) - 4px)}.negocios a{padding:0 10px}.negocios a:first-child{margin-left:-6px}}
+@media(max-width:480px){.cierre .btn{flex:1 1 100%}}

@@ -8,7 +8,7 @@ let cfg = {};
 
 /* ---------- WhatsApp ---------- */
 const MENSAJES = {
-  articulo: 'Hola ÁGILMENTE, quiero publicar un artículo.\n\nÁrea: \nTema: \n¿Tengo datos o investigación previa?: '
+  articulo: 'Hola ÁGILMENTE, quiero redactar un artículo.\n\nÁrea: \nTema: \n¿Tengo datos o investigación previa?: '
 };
 const tel = () => String(cfg.telefono_whatsapp || '593963334582').replace(/\D/g, '');
 const wa = texto => `https://wa.me/${tel()}?text=${encodeURIComponent(texto)}`;
@@ -145,7 +145,7 @@ function alVer(el, f, r = .3) { if (!el) return; const o = new IntersectionObser
 
 addEventListener('DOMContentLoaded', () => {
   enlaces(); carga();
-  const barra = $('.barra'), flota = $('.flota'), mente = $('#mente');
+  const barra = $('.barra'), flota = $('.flota'), mente = $('#mente') || $('#inicio');
   const alBajar = () => barra.classList.toggle('baja', scrollY > 8); addEventListener('scroll', alBajar, { passive: true }); alBajar();
   if (flota && mente) { const ven = new Set(), o = new IntersectionObserver(L => { L.forEach(e => ven[e.isIntersecting ? 'add' : 'delete'](e.target)); flota.classList.toggle('lejos', ven.size > 0); }, { threshold: .12 }); [mente, $('.tu-lote .cuatro'), $('.tu-lote .tramo')].forEach(e => e && o.observe(e)); }   // no tapa la portada ni los campos del terreno
   if (plano) {
@@ -193,7 +193,7 @@ if (form) {
     return d;
   };
   const resumen = d => {
-    const t = [form.dataset.form === 'planos' ? 'Hola ÁGILMENTE, quiero cotizar planos.' : 'Hola ÁGILMENTE, quiero publicar un artículo.', ''];
+    const t = [form.dataset.form === 'planos' ? 'Hola ÁGILMENTE, quiero cotizar planos.' : 'Hola ÁGILMENTE, quiero redactar un artículo.', ''];
     $$('[data-n]', form).forEach(e => { const v = d[e.dataset.k || e.name]; if (v) t.push(`${e.dataset.n}: ${v}`); });
     return wa(t.join('\n'));
   };
@@ -208,7 +208,7 @@ if (form) {
   const canton = form.canton, aviso = $('#avisoCanton');
   if (canton && aviso) canton.addEventListener('change', () => {
     const si = ['Portoviejo', 'Manta'].includes(canton.value);
-    aviso.hidden = !canton.value; aviso.classList.toggle('si', si); aviso.textContent = si ? 'Planos en 48 horas disponibles en tu cantón.' : 'Planos Flash en 48 horas solo está disponible en Portoviejo y Manta.';
+    aviso.hidden = !canton.value; aviso.classList.toggle('si', si); aviso.textContent = 'El plazo depende de cada proyecto.';
   });
 
   const lote = $('.terreno');                                  // el terreno se dibuja a escala con lo que escribe la persona
