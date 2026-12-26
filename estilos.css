@@ -885,3 +885,7 @@ fieldset.tramo+fieldset.tramo{margin-top:0}
 .herr.cols[hidden]{display:none}
 .herr.cols button[aria-pressed=true]{background:var(--celeste);color:var(--noche)}
 @media(max-width:999px),(max-height:520px){.herr.cols{right:10px;top:calc(var(--arriba) + 54px)}.herr.cols button{width:46px}.herr.cols:not([hidden])~.herr.der,.plano-vivo:has(.herr.cols:not([hidden])) .herr.der{top:calc(var(--arriba) + 106px)}.plano-vivo:has(.herr.cols:not([hidden])) .pista{max-width:calc(100% - 132px)}}
+
+.lienzo .baranda{fill:none;stroke:#fff;stroke-width:4;stroke-linecap:round;pointer-events:none}
+.lienzo path.aro{fill:none;stroke-linecap:round}
+.porTramo .util{flex-direction:row;gap:8px;min-height:44px;margin-top:10px}.porTramo .tit{display:block;margin-top:14px}
