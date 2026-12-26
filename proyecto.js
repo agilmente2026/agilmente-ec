@@ -16,9 +16,10 @@ const DECISION = { Inicial: 'Diseño del anticipo', Aprobada: 'Aprobada', 'No ac
 
 function pinta() {
   const yo = D.rol, V = D.versiones, vale = V.find(v => v.n === D.vale), espera = V.find(v => v.n === D.espera), ini = V[0], fin = D.listo && D.saldo <= 0 && !espera;
+  const fecha = f => f.replace(/^(\d+)-(\d+)-(\d+).*/, '$3/$2/$1'), cerrada = fin && !D.entrega;
   const planos = D.planos ? D.planos.split(',').map(i => PRECIOS.PLANOS[i]?.[0].replace('Planos ', '')).join(', ') : 'juego completo';
   $('#titulo').textContent = yo === 'Asesor' ? `Proyecto de ${D.cliente}` : 'Tu proyecto';
-  const paso = espera ? (espera.autor === yo ? `Esperando la respuesta ${yo === 'Asesor' ? 'del cliente' : 'de tu asesor'} al cambio propuesto.` : 'Hay un cambio por decidir.') : !D.listo ? (yo === 'Asesor' ? 'En ajustes. Cuando los planos estén listos, pega su enlace en la columna «Entrega» de la hoja proyectos.' : 'En ajustes. Tu asesor puede proponerte cambios, y tú también a él.') : D.saldo > 0 ? (yo === 'Asesor' ? 'Planos listos. El cliente los descarga al pagar el saldo.' : 'Tus planos definitivos están listos. Se descargan al pagar el saldo.') : 'Proyecto entregado.';
+  const paso = espera ? (espera.autor === yo ? `Esperando la respuesta ${yo === 'Asesor' ? 'del cliente' : 'de tu asesor'} al cambio propuesto.` : 'Hay un cambio por decidir.') : !D.listo ? (yo === 'Asesor' ? 'En ajustes. Sube los planos a la carpeta y márcalos como listos.' : 'En ajustes. Tu asesor puede proponerte cambios, y tú también a él.') : D.saldo > 0 ? (yo === 'Asesor' ? 'Planos listos. La carpeta se abre sola cuando el cliente pague el saldo.' : 'Tus planos definitivos están listos. Se descargan al pagar el saldo.') : 'Proyecto entregado.';
   let o = `<p class="py-paso">${paso}</p>`;
   if (espera) {
     const real = areaDe(espera), raro = real == null || Math.abs(real - espera.area) > .06, mio = espera.autor === yo;
@@ -29,6 +30,10 @@ function pinta() {
   }
   o += `<section class="cuenta-caja"><h2>Cuenta</h2><dl class="cot"><div><dt>${m2(vale.area)}, ${esc(planos)}</dt><dd>${usd(vale.total)}</dd></div>${vale.total !== ini.total ? `<div><dt>Frente al diseño inicial</dt><dd>${dif(vale.total - ini.total)}</dd></div>` : ''}<div><dt>Pagado</dt><dd>${usd(D.pagado)}</dd></div><div class="total"><dt>${D.saldo < 0 ? 'A favor del cliente' : 'Saldo'}</dt><dd>${usd(Math.abs(D.saldo))}</dd></div></dl><p>Total con IVA de la última versión aprobada, menos lo pagado.</p></section>`;
   if (D.saldo < 0) o += `<p>${yo === 'Asesor' ? 'Coordina la devolución y corrige «Pagado» en la hoja.' : 'Tu casa quedó más pequeña y pagaste de más. Tu asesor coordina contigo la devolución.'}</p>`;
+  if (yo === 'Asesor' && D.carpeta) o += `<section class="py-cambio"><h2>Archivos</h2><p>Los planos van en «3 Planos definitivos» y una copia con marca de agua en «2 Muestra». El expediente nunca lo ve el cliente.</p><a class="btn-app py-link" target="_blank" rel="noopener" href="${esc(D.carpeta)}">Abrir la carpeta en Drive</a>${D.listo ? `<p>${D.muestra ? 'El cliente ya puede ver la muestra.' : 'No hay muestra: el cliente solo ve el aviso.'}${D.entrega ? ` Los planos están abiertos hasta el ${fecha(D.hasta)}.` : ''}</p>${fin ? `<button class="btn-app" type="button" data-hace="abrir">Abrir otros 90 días</button>` : ''}<button class="btn-app" type="button" data-hace="ajustes">Volver a ajustes</button>` : espera ? '<p>Primero hay que decidir el cambio propuesto.</p>' : '<button class="btn" type="button" data-hace="lista">Marcar planos listos</button>'}</section>`;
+  if (yo === 'Cliente' && D.muestra && !fin) o += `<a class="btn-app py-link" target="_blank" rel="noopener" href="${esc(D.muestra)}">Ver una muestra de mis planos</a>`;
+  if (yo === 'Cliente' && cerrada) o += '<p>La descarga de tus planos está cerrada. Escríbele a tu asesor para abrirla otra vez.</p>';
+  if (yo === 'Cliente' && D.entrega && D.hasta) o += `<p>Puedes descargarlos hasta el ${fecha(D.hasta)}. Guarda una copia.</p>`;
   if (D.entrega) o += `<a class="btn" target="_blank" rel="noopener" href="${esc(D.entrega)}">${yo === 'Asesor' ? 'Ver los planos definitivos' : 'Descargar mis planos definitivos'}</a>`;
   if (yo === 'Cliente' && D.listo && !espera && D.saldo > 0) o += `<button class="btn" type="button" data-hace="tarjeta">Pagar ${usd(D.saldo)} con tarjeta</button><button class="btn-app" type="button" data-hace="app">Pagar con la app Payphone</button>
       <a class="btn-app py-link" target="_blank" rel="noopener" href="${AGIL.wa(`Hola ÁGILMENTE, quiero pagar mi saldo por transferencia.\n\nSaldo: ${usd(D.saldo)}\nMi proyecto: ${link}`)}">Pagar por transferencia</a>`;
@@ -48,7 +53,12 @@ caja.addEventListener('click', async e => {
   const b = e.target.closest('[data-hace]'); if (!b || b.disabled) return; const h = b.dataset.hace, antes = b.textContent; avisa('');
   if (h === 'copia') { const c = $('#miLink'); try { await navigator.clipboard.writeText(c.value); b.textContent = 'Copiado'; } catch (x) { c.select(); b.textContent = 'Selecciónalo'; } setTimeout(() => { b.textContent = antes; }, 2500); return; }
   const todos = [...caja.querySelectorAll('button')]; todos.forEach(x => { x.disabled = true; }); b.textContent = 'Un momento…';
-  if (h === 'si' || h === 'no') {
+  if (['lista', 'ajustes', 'abrir'].includes(h)) {
+    const r = await pide({ action: 'decidirVersion', entrega: h });
+    if (r.status === 'ok') { D = r; pinta(); avisa({ lista: D.saldo > 0 ? 'Planos listos. El cliente ya puede pagar el saldo.' : 'Planos listos y abiertos: el cliente ya pagó todo.', ajustes: 'El proyecto volvió a ajustes y la descarga quedó cerrada.', abrir: 'La carpeta queda abierta otros 90 días.' }[h]); return; }
+    if (r.codigo === 'turno') await carga();
+    avisa(r.codigo === 'vacia' ? 'La carpeta «3 Planos definitivos» está vacía. Sube los planos primero.' : ERRORES[r.codigo] || 'No se pudo guardar. Intenta de nuevo.');
+  } else if (h === 'si' || h === 'no') {
     const r = await pide({ action: 'decidirVersion', version: D.espera, acepta: h === 'si' });
     if (r.status === 'ok') { D = r; pinta(); avisa(h === 'si' ? 'Cambio aceptado. La cuenta ya está actualizada.' : 'No aceptaste el cambio. Sigue valiendo la versión anterior.'); return; }
     if (ERRORES[r.codigo]) { await carga(); avisa(ERRORES[r.codigo]); return; }
