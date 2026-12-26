@@ -12,7 +12,7 @@
 <meta name="twitter:card" content="summary_large_image"><meta name="theme-color" content="#ffffff">
 <link rel="icon" href="favicon.svg" type="image/svg+xml"><link rel="icon" href="favicon.ico" sizes="48x48"><link rel="apple-touch-icon" href="favicon.png"><link rel="manifest" href="site.webmanifest">
 <link rel="preload" href="assets/montserrat.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="estilos.css?v=16af2325">
+<link rel="stylesheet" href="estilos.css?v=f555d910">
 <meta name="robots" content="noindex">
 </head>
 <body>
@@ -27,12 +27,15 @@
   <div id="sinPedido" hidden><p>El anticipo se paga con tu casa ya diseñada. Termina tu diseño o pídele el link de pago a tu asesor.</p><a class="btn" href="disenar.html">Diseñar mi casa</a></div>
   <div id="cobro" hidden>
     <div class="cuenta-caja" id="cuentaPago"></div>
-    <p><a class="enlace" id="verDiseno" href="disenar.html" target="_blank">Ver mi diseño</a></p>
-    <dl class="partes"><div class="hoy"><dt>Pagas hoy, 50&nbsp;%</dt><dd id="hoy"></dd></div><div><dt>Al recibir tus planos, 50&nbsp;%</dt><dd id="luego"></dd></div></dl>
-    <div class="suelos" id="suelosPago"></div>
-    <div class="condicion"><h2>Si decides cancelar</h2><p>Del anticipo se descuenta el avance del proyecto realizado hasta la fecha de la cancelación. Ese valor se destina a los técnicos que colaboraron. El resto se te devuelve.</p><p>El avance se justifica con los intercambios de información del proyecto: las versiones, los cambios y las respuestas que quedan en tu registro, y los mensajes con tu asesor.</p></div>
-    <div class="condicion" id="cajaMargen"><h2>Cambios de área</h2><p id="margenPago"></p></div>
-    <div class="condicion"><h2>Entrega y firmas</h2><p>El plazo depende de cada proyecto y empieza a contar desde el pago del anticipo. Los planos y las actas de responsabilidad van firmados por el técnico asistente responsable.</p></div>
+    <p data-planos><a class="enlace" id="verDiseno" href="disenar.html" target="_blank">Ver mi diseño</a></p>
+    <dl class="partes"><div class="hoy"><dt>Pagas hoy, 50&nbsp;%</dt><dd id="hoy"></dd></div><div><dt id="cuandoLuego">Al recibir tus planos, 50&nbsp;%</dt><dd id="luego"></dd></div></dl>
+    <div class="suelos" id="suelosPago" data-planos></div>
+    <div class="condicion" data-articulo hidden><h2>Qué recibes y qué no</h2><p>Recibes la redacción de tu artículo. La publicación la decide cada revista y no está incluida.</p><p>Trabajamos con datos que ya existen, simulación o revisión de literatura. No hacemos laboratorio ni trabajo de campo.</p></div>
+    <div class="condicion" data-articulo hidden><h2>Si tu tema no se puede desarrollar</h2><p>Un asesor te propone otro tema y lo apruebas en la página de tu proyecto. El anticipo se mantiene para el tema nuevo.</p></div>
+    <div class="condicion"><h2>Si decides cancelar</h2><p>Del anticipo se descuenta el avance del proyecto realizado hasta la fecha de la cancelación. Ese valor se destina a <span id="quienesColaboran">los técnicos que colaboraron</span>. El resto se te devuelve.</p><p>El avance se justifica con los intercambios de información del proyecto: las versiones, los cambios y las respuestas que quedan en tu registro, y los mensajes con tu asesor.</p></div>
+    <div class="condicion" id="cajaMargen" data-planos><h2>Cambios de área</h2><p id="margenPago"></p></div>
+    <div class="condicion" data-articulo hidden><h2>Entrega</h2><p>El plazo depende de cada artículo y empieza a contar desde el pago del anticipo. Primero ves una muestra con marca de agua. El artículo definitivo se abre al pagar el saldo.</p></div>
+    <div class="condicion" data-planos><h2>Entrega y firmas</h2><p>El plazo depende de cada proyecto y empieza a contar desde el pago del anticipo. Los planos y las actas de responsabilidad van firmados por el técnico asistente responsable.</p></div>
     <div class="par"><div class="c"><label for="pagoNombre">Nombre</label><input id="pagoNombre" autocomplete="name" maxlength="100"></div><div class="c"><label for="pagoTelefono">Teléfono o WhatsApp</label><input id="pagoTelefono" type="tel" inputmode="tel" autocomplete="tel-national" maxlength="15"></div></div>
     <section class="factura" aria-labelledby="tFactura"><h2 id="tFactura">Datos para tu factura</h2>
       <p>Tu factura electrónica se emite después de confirmar tu pago final, por el valor total del proyecto y con el IVA detallado. Te llega al correo que escribas aquí.</p>
@@ -40,8 +43,8 @@
       <div class="par"><div class="c"><label for="facNombre">Nombre o razón social <i>(si es distinto al de arriba)</i></label><input id="facNombre" autocomplete="organization" maxlength="120"></div><div class="c"><label for="facDir">Dirección <i>(opcional)</i></label><input id="facDir" autocomplete="street-address" maxlength="120"></div></div>
       <ul><li>Cada pago queda registrado con un código, que ves al terminar.</li><li>El número de tu factura aparece en la página de tu proyecto cuando se emite.</li><li>Puedes comprobar que es válida en la página del SRI, con su clave de acceso.</li></ul></section>
     <div id="cajaDiseno" hidden><label class="entiendo"><input type="checkbox" id="acuerdo"><span>Estoy de acuerdo con el diseño que definí con mi asesor.</span></label></div>
-    <label class="entiendo"><input type="checkbox" id="entiendo"><span>Entiendo que el estudio de suelos no está incluido en este precio.</span></label>
-    <label class="entiendo"><input type="checkbox" id="cancela"><span>Acepto las condiciones de cancelación y de cambios de área.</span></label>
+    <label class="entiendo"><input type="checkbox" id="entiendo"><span id="txtEntiendo">Entiendo que el estudio de suelos no está incluido en este precio.</span></label>
+    <label class="entiendo"><input type="checkbox" id="cancela"><span id="txtCancela">Acepto las condiciones de cancelación y de cambios de área.</span></label>
     <button class="btn" id="pagar" type="button">Pagar con tarjeta</button>
     <button class="btn-app" id="pagarApp" type="button">Pagar con la app Payphone</button>
     <p class="aviso-pago" id="avisoPago" role="alert" hidden></p>
@@ -59,7 +62,7 @@
   <small>© 2026 Ágilmente. Manabí, Ecuador.</small>
 </footer>
 <script src="plano.js?v=e22c8a50"></script>
-<script src="precios.js?v=a740f159"></script>
+<script src="precios.js?v=0602bf5c"></script>
 <script src="app.js?v=ba08f87a"></script>
 </body>
 </html>

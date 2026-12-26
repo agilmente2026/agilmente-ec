@@ -1119,3 +1119,6 @@ fieldset.tramo+fieldset.tramo{margin-top:0}
 }
 @media(max-width:480px){.negocios{padding-inline:calc(var(--m) - 4px)}.negocios a{padding:0 10px}.negocios a:first-child{margin-left:-6px}}
 @media(max-width:480px){.cierre .btn{flex:1 1 100%}}
+[data-planos][hidden],[data-articulo][hidden]{display:none}
+.ficha-art p,.py-hist li>p,.py-cambio>p{overflow-wrap:anywhere}.cuenta-caja>.ficha-art{display:grid;gap:6px;padding-top:14px;border-top:1.5px solid var(--linea)}.ficha-art p{margin:0;font-size:16px;line-height:1.45}.py-cambio.ficha-art{display:grid;gap:8px}
+.py-tema summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:700;color:var(--marino);text-decoration:underline;text-underline-offset:4px}.py-tema label{display:block;margin:12px 0 6px;font-weight:700}.py-tema textarea,.py-tema input{width:100%;padding:11px 13px;border:1.5px solid var(--linea);border-radius:11px;font:inherit}.py-tema textarea{min-height:96px}.py-tema .btn{margin-top:14px}
