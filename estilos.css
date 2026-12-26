@@ -921,3 +921,22 @@ fieldset.tramo+fieldset.tramo{margin-top:0}
 .condicion{padding:15px 16px;border:1.5px solid var(--linea);border-radius:12px}.condicion h2{font-size:17px;color:var(--marino)}.condicion p{margin:5px 0 0;font-size:16px;color:var(--texto)}
 .btn-app{width:100%;min-height:52px;padding:12px 18px;border:1.5px solid var(--marino);border-radius:11px;background:#fff;color:var(--marino);font:inherit;font-weight:700;cursor:pointer}.btn-app:disabled{opacity:.6}
 #resultado{margin-bottom:22px}#resultado>*+*{margin-top:14px}
+
+/* Cotización dentro del diseñador */
+.cuanto-p s,.cot s{color:var(--texto);font-weight:500}
+.cuanto{position:absolute;left:14px;top:74px;z-index:1;min-height:44px;padding:6px 14px;border:0;border-radius:14px;background:var(--noche);color:#fff;font:600 14px/1.2 Montserrat,"Segoe UI",sans-serif;font-variant-numeric:tabular-nums;cursor:pointer}
+.cuanto b{font-size:16px;font-weight:800;color:var(--celeste)}
+.cuanto[hidden]{display:none}
+@media(min-width:1000px) and (min-height:521px){.cuanto{display:none}}
+@media(max-width:999px),(max-height:520px){.cuanto{left:10px;top:calc(var(--arriba) + 54px);background:var(--vidrio);transition:opacity .14s}.moviendo .cuanto,.limpia .cuanto,.elige .cuanto,.plano-vivo:has(#pista:not([hidden])) .cuanto{opacity:0;visibility:hidden}}
+#cotiza{display:grid;gap:14px}#cotiza fieldset{margin:0}#cotiza legend{margin-bottom:8px;font-size:15px;font-weight:700;letter-spacing:0;color:var(--noche)}
+.cot-planos{display:grid;gap:7px}
+.cot-planos label{display:grid;grid-template-columns:24px 1fr auto;gap:11px;align-items:center;min-height:46px;padding:7px 12px;border:1.5px solid var(--linea);border-radius:11px;font-size:15px;line-height:1.3;font-weight:600;cursor:pointer}
+.cot-planos label:has(:checked){border-color:var(--marino)}
+.cot-planos input{width:22px;height:22px;margin:0;accent-color:var(--marino)}
+.cot{margin:0;font-size:16px;font-variant-numeric:tabular-nums}
+.cot div{display:flex;justify-content:space-between;gap:14px;padding:5px 0}.cot dd{margin:0;font-weight:700;white-space:nowrap}
+.cot dt{flex:1;min-width:0}.cot dd{flex:none}.cot .baja{color:var(--marino);font-weight:700}
+.cot .total{margin-top:5px;padding-top:10px;border-top:2px solid var(--marino);font-size:20px;color:var(--marino);font-weight:800}.cot .total dd{font-weight:800}
+.condicion h3{font-size:17px;color:var(--marino)}.condicion .enlace{margin-top:8px}
+@media(max-width:480px){.barra nav .btn .mas-l{display:none}}

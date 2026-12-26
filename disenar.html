@@ -12,7 +12,7 @@
 <meta name="twitter:card" content="summary_large_image"><meta name="theme-color" content="#1C3472"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Diseña tu casa">
 <link rel="icon" href="favicon.svg" type="image/svg+xml"><link rel="icon" href="favicon.ico" sizes="48x48"><link rel="apple-touch-icon" href="favicon.png"><link rel="manifest" href="disenar.webmanifest">
 <link rel="preload" href="assets/montserrat.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="estilos.css?v=27f898e4">
+<link rel="stylesheet" href="estilos.css?v=9d4e3dd2">
 <link rel="preload" href="plano.js?v=7b8b1316" as="script">
 </head>
 <body class="taller">
@@ -26,13 +26,13 @@
     <button type="button" data-act="instala" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10v18H7zM12 7v7M9 11.500l3 3 3-3"/></svg>Poner en mi celular</button>
     <button type="button" data-act="nuevo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12a7 7 0 1 0 2.200-5.100M7 2v5h5"/></svg>Empezar de nuevo</button>
   </div>
-  <nav class="etapas" aria-label="Pasos del diseño"><ol><li><button type="button" data-paso="1" aria-current="step"><i>1</i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.500h12v17H6zM9 8h6M9 12h6M9 16h3.500"/></svg><span>Datos</span></button></li><li><button type="button" data-paso="2"><i>2</i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4zM4 12.5h7M11 4v4.5M11 16.5V20M15.5 12.5H20"/></svg><span>Casa</span></button></li><li><button type="button" data-paso="3"><i>3</i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3v18M18 3v18M3 6h18M3 18h18M4.2 4.2h3.6v3.6H4.2zM16.2 4.2h3.6v3.6h-3.6zM4.2 16.2h3.6v3.6H4.2zM16.2 16.2h3.6v3.6h-3.6z"/></svg><span>Columnas</span></button></li><li><button type="button" data-paso="4"><i>4</i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h8.5L19 7.5V21H6zM14.5 3v4.500H19M9.200 14.300l2.200 2.200 4.200-4.400"/></svg><span>Planos</span></button></li></ol></nav>
+  <nav class="etapas" aria-label="Pasos del diseño"><ol><li><button type="button" data-paso="1" aria-current="step"><i>1</i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.500h12v17H6zM9 8h6M9 12h6M9 16h3.500"/></svg><span>Datos</span></button></li><li><button type="button" data-paso="2"><i>2</i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4zM4 12.5h7M11 4v4.5M11 16.5V20M15.5 12.5H20"/></svg><span>Casa</span></button></li><li><button type="button" data-paso="3"><i>3</i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3v18M18 3v18M3 6h18M3 18h18M4.2 4.2h3.6v3.6H4.2zM16.2 4.2h3.6v3.6h-3.6zM4.2 16.2h3.6v3.6H4.2zM16.2 16.2h3.6v3.6h-3.6z"/></svg><span>Columnas</span></button></li><li><button type="button" data-paso="4"><i>4</i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h8.5L19 7.5V21H6zM14.5 3v4.500H19M9.200 14.300l2.200 2.200 4.200-4.400"/></svg><span><span class="amplio">Cotización</span><span class="justo">Precio</span></span></button></li></ol></nav>
   <button type="button" class="enlace ancha" data-act="pantalla" hidden><span>Pantalla completa</span></button>
   <a class="enlace salir" href="index.html">Salir</a>
 </header>
 <main class="mesa" id="contenido" data-paso="1" data-hoja="corta">
   <h1 class="oculto">Diseña tu casa en tu terreno</h1>
-  <noscript><p class="sinjs">Para diseñar tu casa aquí hace falta JavaScript. También puedes <a href="cotizar.html">pedir tus planos con el formulario</a>.</p></noscript>
+  <noscript><p class="sinjs">Para diseñar tu casa aquí hace falta JavaScript. También puedes <a href="https://wa.me/593963334582">escribirnos por WhatsApp</a>.</p></noscript>
   <section class="plano-vivo" aria-label="Plano">
     <svg class="lienzo" id="lienzo" role="group" aria-label="Plano de la casa en el terreno, con la vía abajo" preserveAspectRatio="none"><defs><pattern id="rayas" patternUnits="userSpaceOnUse" width="9" height="9"><path d="M0 0V9"/></pattern></defs><g id="gL"></g><g id="gH"><g id="gB"></g><g id="gC"></g><g id="gM"></g><g id="gE"></g><g id="gS"></g><g id="gF"></g></g><g id="gT"></g></svg>
     <div class="herr"><button type="button" data-act="deshacer" aria-label="Deshacer" title="Deshacer" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6L4 11l5 5M4 11h10a6 6 0 0 1 0 12h-2"/></svg></button><button type="button" data-act="rehacer" aria-label="Rehacer" title="Rehacer" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l5 5-5 5M20 11H10a6 6 0 0 0 0 12h2"/></svg></button></div>
@@ -45,6 +45,7 @@
     <div class="tostada" id="tostada" role="status" hidden><span></span><button type="button" hidden></button></div>
     <button type="button" class="chip" id="chip" data-act="avisos" hidden></button>
     <div class="opciones" id="opciones" role="group" aria-label="Distribuciones" hidden><button type="button" data-act="opMenos" aria-label="Distribución anterior"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><span id="cualOp" aria-live="polite"></span><button type="button" data-act="opMas" aria-label="Distribución siguiente"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button></div>
+    <button type="button" class="cuanto" id="cuanto" data-paso="4" hidden></button>
     <p class="oculto" id="voz" aria-live="polite"></p>
   </section>
   <button type="button" class="fab" id="fab" data-act="fab" aria-expanded="false" aria-controls="panel"></button>
@@ -77,24 +78,23 @@
       <div class="seg" id="enPlanta" role="group" aria-label="Planta" hidden></div>
       <div class="medidor" id="medidor"></div>
       <ul class="pide" id="pide"></ul>
-      <div class="sigue"><p id="cuentaPide" role="status"></p><button type="button" class="btn" id="sigue2" data-paso="2">Ver mi casa</button></div>
+      <div class="sigue"><p id="cuentaPide" role="status"></p><p class="cuanto-p" hidden></p><button type="button" class="btn" id="sigue2" data-paso="2">Ver mi casa</button></div>
     </div>
     <div data-p="2" hidden>
       <div id="caja"></div>
-      <div class="sigue mas"><p id="cuentaCasa"></p><button type="button" class="btn" data-paso="3">Ubicar las columnas</button></div>
+      <div class="sigue mas"><p id="cuentaCasa"></p><p class="cuanto-p" hidden></p><button type="button" class="btn" data-paso="3">Ubicar las columnas</button></div>
     </div>
     <div data-p="3" hidden>
       <div id="cajaCol" aria-live="polite"></div>
-      <div class="sigue mas"><button type="button" class="btn" data-paso="4">Ya terminé mi diseño</button><button type="button" class="enlace" data-paso="2">Volver a los cuartos</button></div>
+      <div class="sigue mas"><p class="cuanto-p" hidden></p><button type="button" class="btn" data-paso="4">Ver mi cotización</button><button type="button" class="enlace" data-paso="2">Volver a los cuartos</button></div>
     </div>
     <div data-p="4" hidden>
       <div id="pregunta">
-        <h2>¿Quieres tener tus planos aprobados?</h2>
+        <h2>Tu cotización</h2>
         <p id="tuCasa" class="mas"></p>
-        <p class="mas">Con este diseño elaboramos tus planos completos (arquitectónico, estructural, eléctrico e hidrosanitario) y te ayudamos con el trámite en el municipio.</p>
-        <ul class="precios mas"><li><span>Planos completos</span><span class="precio" id="precioD"></span></li><li data-id="municipal"><span>Trámite municipal</span><span class="precio">Desde $100</span></li></ul>
+        <div id="cotiza" aria-live="polite"></div>
         <div class="guarda mas"><label for="enlaceD">Enlace de tu diseño, para volver a abrirlo o compartirlo</label><div><input id="enlaceD" readonly value=""><button type="button" class="sec" id="copia">Copiar</button></div></div>
-        <div class="sigue"><button type="button" class="btn" id="siQuiero">Sí, quiero mis planos aprobados</button><button type="button" class="enlace amplio" data-paso="2">Todavía no, quiero seguir ajustando</button><button type="button" class="enlace justo" id="detalles" data-act="hoja" aria-expanded="false">Precios y enlace de mi diseño</button></div>
+        <div class="sigue"><button type="button" class="btn" id="siQuiero">Quiero estos planos</button><button type="button" class="enlace amplio" data-paso="2">Todavía no, quiero seguir ajustando</button><button type="button" class="enlace justo" id="detalles" data-act="hoja" aria-expanded="false">Escoger planos y ver el detalle</button></div>
       </div>
       <form id="pedido" hidden>
         <h2 tabindex="-1">Envíanos tu diseño</h2>
@@ -117,6 +117,6 @@
     </div>
   </section>
 </main>
-<script src="app.js?v=f854b0e0"></script><script src="plano.js?v=7b8b1316"></script><script src="precios.js?v=508d3776"></script><script src="disena.js?v=8a98655e"></script>
+<script src="app.js?v=5c5c0853"></script><script src="plano.js?v=7b8b1316"></script><script src="precios.js?v=94c588eb"></script><script src="disena.js?v=8097c5da"></script>
 </body>
 </html>

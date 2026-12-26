@@ -10,6 +10,7 @@ let cfg = {};
 const MENSAJES = {
   planos: 'Hola ÁGILMENTE, quiero cotizar planos.\n\nCantón: \nMedidas del terreno (frente x fondo): \nNúmero de pisos: ',
   flash: 'Hola ÁGILMENTE, me interesan los Planos Flash en 48 horas.\n\nCantón: \nMedidas del terreno (frente x fondo): \nNúmero de pisos: ',
+  social: 'Hola ÁGILMENTE, quiero un asesor para una vivienda de interés social.\n\nCantón: \nÁrea aproximada (m²): ',
   articulo: 'Hola ÁGILMENTE, quiero publicar un artículo.\n\nÁrea: \nTema: \n¿Tengo datos o investigación previa?: '
 };
 const tel = () => String(cfg.telefono_whatsapp || '593963334582').replace(/\D/g, '');
@@ -37,7 +38,7 @@ function pinta(c) {
     const s = lista.find(x => x.id === el.dataset.id); if (!s) return;
     conocidos.add(s.id);
     el.hidden = s.activo === false;
-    const p = $('.precio', el); if (p) p.textContent = precio(s.precio);
+    const p = $('.precio', el); if (p) p.textContent = window.PRECIOS?.porM2(s.id) || precio(s.precio);   // los planos salen de la tabla por m², no del panel
     const d = $('[data-desc]', el); if (d && s.desc) d.textContent = s.desc;
     if (el.dataset.detalle != null && s.desc) el.dataset.detalle = s.desc;
   });
@@ -187,7 +188,6 @@ if (form) {
     const d = { action: 'saveLead' };
     new FormData(form).forEach((v, k) => { if (k === 'website_url') return; d[k] = d[k] ? d[k] + ', ' + v : v; });
     for (const k in d) d[k] = String(d[k]).replace(/<[^>]*>/g, '').trim().substring(0, 500);
-    const R = window.PRECIOS?.actual; if (R) d.comentarios = (window.PRECIOS.texto(R) + (d.comentarios ? ' ' + d.comentarios : '')).substring(0, 500);   // el precio viaja en Comentarios, que ya tiene su columna
     return d;
   };
   const resumen = d => {
@@ -198,7 +198,7 @@ if (form) {
   form.addEventListener('submit', async e => {
     e.preventDefault(); if (form.website_url.value) return;
     const d = datos(); boton.disabled = true; boton.textContent = 'Enviando…'; estado.hidden = true;
-    if (await enviar(d)) { form.hidden = true; $('[data-resumen]', listo).href = resumen(d); window.PRECIOS?.alEnviar?.(d); listo.hidden = false; listo.focus(); scrollTo({ top: 0 }); }
+    if (await enviar(d)) { form.hidden = true; $('[data-resumen]', listo).href = resumen(d); listo.hidden = false; listo.focus(); scrollTo({ top: 0 }); }
     else { $('[data-resumen]', estado).href = resumen(d); estado.hidden = false; estado.scrollIntoView({ block: 'center' }); }
     boton.disabled = false; boton.textContent = rotulo;
   });

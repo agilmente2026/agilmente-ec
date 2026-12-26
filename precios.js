@@ -1,4 +1,4 @@
-/* Precio de los planos por m² de construcción. Una sola tabla para Cotizar y para la página de pago.
+/* Precio de los planos por m² de construcción. Una sola tabla para el diseñador, la portada y la página de pago.
    Todo en centavos, para que lo que se muestra y lo que se cobra sean el mismo número. */
 {
 const PLANOS = { arq: ['Planos arquitectónicos', 500], estr: ['Planos estructurales y memoria de cálculo', 300], elec: ['Planos eléctricos', 200], hidro: ['Planos hidrosanitarios', 200] };
@@ -25,29 +25,10 @@ const tabla = R => `<table class="tabla-precio"><caption>${R.todo ? 'Juego compl
   <tr><th scope="row">Subtotal</th><td>${usd(R.sub)}</td></tr><tr><th scope="row">IVA ${IVA} %</th><td>${usd(R.iva)}</td></tr><tr class="total"><th scope="row">Total</th><td>${usd(R.total)}</td></tr></tbody></table>`;
 const texto = R => `${R.vis ? 'Vivienda de interés social sin losas, proyecto completo' : R.todo ? 'Juego completo' : R.filas.map(f => f.nombre).join(', ')}; ${m2(R.area)} m²; ${usd(R.sub)} + IVA = ${usd(R.total)} (anticipo ${usd(R.anticipo)}).`;
 const alcance = '<p>Recibes la documentación necesaria para cargar el proyecto en el municipio. No incluye el estudio de suelos ni el trámite municipal.</p>';
-window.PRECIOS = { calcula, texto, usd, TODOS };
+const porM2 = id => { const todo = id === 'flash', c = todo ? TODOS.reduce((s, i) => s + PLANOS[i][1], 0) : PLANOS[id]?.[1]; return c ? `${usd(c * (100 - (todo ? DESC_TODO : DESC_WEB)) / 100)} por m²` : ''; };   // con el descuento de la web, para la portada
+window.PRECIOS = { calcula, texto, usd, suelos, porM2, TODOS, PLANOS, VIS, IVA };
 
-/* ---------- Cotizar ---------- */
-const $ = s => document.querySelector(s), caja = $('#cuentaPlanos'), campo = $('#area_const');
-const numero = t => { t = String(t).trim(); return parseFloat(/,\d{1,2}$/.test(t) ? t.replace(/\./g, '').replace(',', '.') : t.replace(',', '.')); };
-if (caja) {
-  const marcas = [...document.querySelectorAll('[data-plano]')], todas = $('#todosPlanos'), canton = $('#canton'), social = $('#interesSocial'), pisos = $('#pisos');
-  const pinta = () => {
-    const ids = marcas.filter(e => e.checked).map(e => e.dataset.plano), area = numero(campo.value), R = calcula(area, ids, social.checked); todas.checked = ids.length === TODOS.length;
-    window.PRECIOS.actual = R;
-    if (!R) { caja.innerHTML = `<p>${ids.length ? 'Escribe los m² de construcción para ver tu precio.' : 'Escoge al menos un plano para ver tu precio.'}</p>`; return; }
-    const falta = R.todo ? null : calcula(R.area, TODOS);
-    const nota = !social.checked || R.vis ? '' : R.area > VIS.max ? `El precio preferencial es para viviendas de hasta ${VIS.max} m². Aquí se aplica la tabla normal.` : 'Para esta área, el juego completo ya cuesta menos que el precio preferencial. Se aplica el más bajo.';
-    caja.innerHTML = tabla(R) + (R.vis ? alcance : '') + (nota ? `<p>${nota}</p>` : '') + (falta ? `<p class="sube">El juego completo te sale en ${usd(falta.total)} con IVA, con presupuesto de construcción y cronograma valorado.</p>` : '') +
-      `<p>${social.checked && R.area <= VIS.max ? 'Envía tu solicitud: un asesor define contigo la vivienda en el diseñador. Cuando estés de acuerdo, te pasa el link para pagar.' : 'Para pagar el anticipo del 50 %, primero <a href="disenar.html">termina tu casa en el diseñador</a>: el valor final sale de sus m².'}</p><div class="suelos">${suelos(canton.value, ids.includes('estr'))}</div>`;
-  };
-  marcas.forEach(e => e.addEventListener('change', () => { if (!e.checked) social.checked = false; pinta(); })); campo.addEventListener('input', pinta); canton.addEventListener('change', pinta);
-  todas.addEventListener('change', () => { marcas.forEach(e => { e.checked = todas.checked; }); if (!todas.checked) social.checked = false; pinta(); });
-  social.addEventListener('change', () => { if (social.checked) { marcas.forEach(e => { e.checked = true; }); if (+pisos.value !== 1) pisos.value = '1'; } pinta(); });   // sin losas: una sola planta
-  pisos.addEventListener('change', () => { if (social.checked && pisos.value && pisos.value !== '1') { social.checked = false; pinta(); } });
-  const h = /^#m(\d+(?:\.\d+)?)$/.exec(location.hash); if (h) campo.value = h[1].replace('.', ',');
-  pinta(); addEventListener('pageshow', pinta);
-}
+const $ = s => document.querySelector(s);
 
 /* ---------- Pago ---------- */
 const pago = $('#cobro');
@@ -72,12 +53,12 @@ if (pago) {
       $('#cuentaPago').innerHTML = `<table class="tabla-precio"><caption>Vivienda de interés social, ${m2(R.area)} m² de construcción</caption><tbody><tr><th scope="row">Proyecto completo, tarifa preferencial</th><td>${usd(R.sub)}</td></tr><tr><th scope="row">IVA ${IVA} %</th><td>${usd(R.iva)}</td></tr><tr class="total"><th scope="row">Total</th><td>${usd(R.total)}</td></tr></tbody></table>${alcance}`;
       $('#cajaDiseno').hidden = false;
     } else {
-      const P = typeof Plano === 'undefined' ? null : Plano, S = /^d1/.test(q) && P?.decodifica(q.slice(1)); if (!S) return sin();
+      const P = typeof Plano === 'undefined' ? null : Plano, h = /^(d1[\w-]+)(?:\.([a-z-]+))?$/.exec(q), S = h && P?.decodifica(h[1].slice(1)); if (!S) return sin();   // después del punto van los planos escogidos; sin punto, el juego completo
       if (P.pendientes(S)) return sin('Tu diseño tiene puntos por revisar. Corrígelos en el diseñador o pide ayuda a un asesor antes de pagar.');
-      R = calcula(P.resumen(S).area, TODOS); if (!R) return sin(); diseno = 'https://agilmente.org/disenar.html#' + q; canton = c.canton || ''; $('#cuentaPago').innerHTML = tabla(R);
+      R = calcula(P.resumen(S).area, h[2] ? h[2].split('-') : TODOS); if (!R) return sin(); diseno = 'https://agilmente.org/disenar.html#' + h[1]; canton = c.canton || ''; $('#cuentaPago').innerHTML = tabla(R);
     }
     guarda('agilmente_pago', q); pago.hidden = false; $('#verDiseno').href = 'disenar.html#' + diseno.split('#')[1];
-    $('#hoy').textContent = usd(R.anticipo); $('#luego').textContent = usd(R.saldo); $('#suelosPago').innerHTML = suelos(canton, true);
+    $('#hoy').textContent = usd(R.anticipo); $('#luego').textContent = usd(R.saldo); $('#suelosPago').innerHTML = suelos(canton, !!orden || R.lista.includes('estr'));
     const acuerdo = $('#acuerdo'), ok = $('#entiendo'), cancela = $('#cancela'), nombre = $('#pagoNombre'), tel = $('#pagoTelefono'), b = $('#pagar'), app = $('#pagarApp'), av = $('#avisoPago');
     if (!nombre.value) nombre.value = c.nombre || ''; if (!tel.value) tel.value = c.telefono || '';
     const rotulo = b.textContent = `Pagar ${usd(R.anticipo)} con tarjeta`, avisa = (t, foco) => { av.hidden = false; av.textContent = t; foco?.focus(); };
@@ -94,14 +75,14 @@ if (pago) {
       if (!completo()) return;
       b.disabled = app.disabled = true; b.textContent = 'Abriendo Payphone…'; av.hidden = true;
       guarda('agilmente_cliente', JSON.stringify({ ...c, nombre: nombre.value.trim(), telefono: tel.value.trim() }));
-      const r = await pide({ action: 'crearPago', ...(orden ? { orden, aceptaDiseno: true } : { diseno, area: R.area, canton }), visto: R.anticipo, nombre: nombre.value.trim(), telefono: tel.value.trim(), aceptaSuelos: true, aceptaCancelacion: true }), url = r[por] || r.tarjeta;
+      const r = await pide({ action: 'crearPago', ...(orden ? { orden, aceptaDiseno: true } : { diseno, area: R.area, planos: R.lista, canton }), visto: R.anticipo, nombre: nombre.value.trim(), telefono: tel.value.trim(), aceptaSuelos: true, aceptaCancelacion: true }), url = r[por] || r.tarjeta;
       if (r.status === 'ok' && /^https:\/\/([a-z0-9-]+\.)*payphonetodoesposible\.com\//i.test(url || '')) { location.href = url; return; }
       b.disabled = app.disabled = false; b.textContent = rotulo;
       avisa(ERRORES[r.codigo] || 'No pudimos abrir Payphone y no se cobró nada. Intenta de nuevo o paga por transferencia, aquí abajo.');
     };
     $('#transfiere').addEventListener('click', e => {
       if (!completo()) { e.preventDefault(); av.scrollIntoView({ block: 'center' }); return; }
-      const tipo = orden ? `Vivienda de interés social, código ${orden}` : 'Juego completo de planos';
+      const tipo = orden ? `Vivienda de interés social, código ${orden}` : R.todo ? 'Juego completo de planos' : R.filas.map(f => f.nombre).join(', ');
       e.currentTarget.href = window.AGIL.wa(['Hola ÁGILMENTE, quiero pagar mi anticipo por transferencia.', '', `Nombre: ${nombre.value.trim()}`, `Teléfono: ${tel.value.trim()}`, ...(canton ? [`Cantón: ${canton}`] : []), `Proyecto: ${tipo}, ${m2(R.area)} m²`, `Total con IVA: ${usd(R.total)}`, `Anticipo: ${usd(R.anticipo)}`, '', 'Entiendo que no incluye estudio de suelos y acepto las condiciones de cancelación.', '', `Mi diseño: ${diseno}`].join('\n'));
     });
     b.addEventListener('click', () => paga('tarjeta')); app.addEventListener('click', () => paga('app'));

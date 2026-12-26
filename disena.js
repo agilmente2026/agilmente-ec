@@ -18,7 +18,7 @@ const junta = L => L.length < 2 ? L.join('') : L.slice(0, -1).join(', ') + ' y '
 const elegida = () => document.body.classList.contains('elige'), flotante = () => movil.matches && (paso === 2 || paso === 3), clase = (k, si) => { mesa.classList.toggle(k, si); document.body.classList.toggle(k, si); };
 const elige = si => clase('elige', si);
 function hoja(v, sin) {                                             // último paso: la pregunta sola, o con precios y enlace
-  mesa.dataset.hoja = v; const b = $('#detalles'); b.setAttribute('aria-expanded', v === 'larga'); b.textContent = v === 'larga' ? 'Ver menos' : 'Precios y enlace de mi diseño'; panel.scrollTop = 0; if (!sin && movil.matches && !aMano) encuadra(true);
+  mesa.dataset.hoja = v; const b = $('#detalles'); b.setAttribute('aria-expanded', v === 'larga'); b.textContent = v === 'larga' ? 'Ver menos' : 'Escoger planos y ver el detalle'; panel.scrollTop = 0; if (!sin && movil.matches && !aMano) encuadra(true);
 }
 function abreTarjeta(q) { if (tarjeta === q) return; tarjeta = q; if (q) esconde(); clase('tarjeta', !!q); limpia(false); panel2(); panel3(); pintaOpciones(); fab(); if (q && mesa.classList.contains('teclas')) $('button', panel.querySelector('[data-p]:not([hidden])'))?.focus({ preventScroll: true }); }
 function limpia(si) { if (document.body.classList.contains('limpia') === si) return; clase('limpia', si); if (si) { pista('x', 'Toca otra vez para mostrar los botones', 1900); } else esconde(); if (!aMano) encuadra(true); }
@@ -35,7 +35,9 @@ function visible() { const [t, r, a, l] = tapas; return { x0: vista.x + l * u, y
 /* ---------- El diseño ---------- */
 let verCol = true, malas = [];                                 // columnas a la vista mientras se arreglan los ambientes; aparecen cuando ya se definieron
 const conCol = () => paso === 2 && verCol && !!S.e;
+let espera_; function pideCuanto() { cancelAnimationFrame(espera_); espera_ = requestAnimationFrame(() => cuanto()); }
 function deduce() {
+  pideCuanto();
   if (!gesto && P.debeL(S)) S = P.abreL(S, !tocado);
   z = P.zona(S); G = (paso >= 3 || conCol()) && P.plantas(S)[0].length ? P.columnas(S) : null; V = P.vanos(S, G ? G.K : []); N = P.nombres(S); gran = P.principal(S); avisos = P.revisa(S, V); malas = paso === 2 && G ? P.estorban(S, G, V) : [];
   const esq = S.np > 1 && S.es.t === 'L' && !S.es.lb && S.c.find(r => r.t === 'escalera'); if (esq && paso === 2) avisos.push({ k: 'esq', id: esq.id, m: 'Escalera: su esquina libre no se puede usar porque la entrada o la llegada topa con un cuarto. Gírala, voltéala o deja paso delante.' });
@@ -724,7 +726,26 @@ function ficha() {
   const breve = `Terreno ${M(S.a)}×${M(S.b)} m; retiros: ${lados_()}. ${S.np > 1 ? `${S.np} plantas (${R.areas.map(m2).join('+')} m²)` : `${m2(R.area)} m²`}: ${P.lista(S)}.${S.np > 1 ? ` Escalera ${TIPO_ES[S.es.t]}.` : ''} ${C.K.length} columnas ${S.co.join('×')} cm.`;
   return { R, C, breve, texto: `Terreno ${M(S.a)} × ${M(S.b)} m; retiros: ${lados_()}. ${S.np > 1 ? `${S.np} plantas, ${R.areas.map(m2).join(' + ')} m²` : `${m2(R.area)} m²`}: ${P.lista(S)}. ${S.np > 1 ? `Escalera ${TIPO_ES[S.es.t]} de ${M(S.es.an)} m${S.es.b ? ` con ${S.es.b === 1 ? (bajo_()?.lleno ? 'baño completo' : 'medio baño') : 'bodega'} debajo` : ''}; pisos de ${S.al.slice(0, S.np - 1).map(v => M(v)).join(' y ')} m${vue ? `; volados: ${vue}` : ''}. ` : ''}${C.K.length} columnas de ${S.co.join('×')} cm; paredes de ${S.pa.join(' y ')} cm.` };
 }
-function panel4() { const R = P.resumen(S); $('#tuCasa').textContent = `Tu casa: ${S.np > 1 ? `${S.np} plantas y ` : ''}${m2(R.area)} m² con ${P.lista(S).replace(/(\d) /g, '$1\u00a0')}.`; $('#enlaceD').value = enlace(true); const c = PRECIOS.calcula(R.area, PRECIOS.TODOS); $('#precioD').textContent = c ? `${PRECIOS.usd(c.sub)} + IVA` : ''; }
+/* La cotización sale de los m² del diseño: cambia con cada ambiente que se agrega, se quita o se mueve. */
+let elegidos = [...PRECIOS.TODOS];
+const { usd } = PRECIOS, precioDe = (ids = elegidos) => S && P.plantas(S)[0].length ? PRECIOS.calcula(P.resumen(S).area, ids) : null;
+function cuanto() {
+  const c = paso > 1 && paso < 4 ? precioDe(PRECIOS.TODOS) : null, b = $('#cuanto');
+  $$('.cuanto-p').forEach(p => { p.hidden = !c; if (c) p.innerHTML = `Planos completos: <s>${usd(c.normal)}</s> <b>${usd(c.sub)}</b> + IVA`; });
+  b.hidden = !c || paso < 2; if (c) { b.innerHTML = `<b>${usd(c.sub)}</b> + IVA`; b.setAttribute('aria-label', `Planos completos, ${usd(c.sub)} más IVA. Ver mi cotización`); }
+}
+function cotiza() {
+  const R = precioDe(), T = precioDe(PRECIOS.TODOS), c = $('#cotiza'); $('#siQuiero').disabled = !R; if (!T) { c.innerHTML = '<p>Agrega ambientes a tu casa para ver el precio.</p>'; return; }
+  const foco = c.contains(document.activeElement) ? document.activeElement.value : '', V = PRECIOS.VIS, social = S.np === 1 && T.area <= V.max && V.precio < T.sub;
+  c.innerHTML = `<fieldset class="mas"><legend>Escoge tus planos</legend><div class="cot-planos">${PRECIOS.TODOS.map((id, i) => `<label><input type="checkbox" value="${id}"${elegidos.includes(id) ? ' checked' : ''}><span>${T.filas[i].nombre.replace('Planos ', '').replace(/^./, x => x.toUpperCase())}</span><b>${usd(T.filas[i].normal)}</b></label>`).join('')}</div></fieldset>` +
+    (R ? `<dl class="cot"><div class="antes"><dt>${R.todo ? 'Juego completo' : R.lista.length > 1 ? `${R.lista.length} planos` : 'Un plano'}, ${m2(R.area)} m²</dt><dd><s>${usd(R.normal)}</s></dd></div><div class="baja"><dt>Descuento del ${R.desc} %${R.todo ? ' por el juego completo' : ' por contratar en la web'}</dt><dd>−${usd(R.normal - R.sub)}</dd></div><div class="mas"><dt>Subtotal</dt><dd>${usd(R.sub)}</dd></div><div class="mas"><dt>IVA ${PRECIOS.IVA} %</dt><dd>${usd(R.iva)}</dd></div><div class="total"><dt>Total con IVA</dt><dd>${usd(R.total)}</dd></div></dl>
+      <p class="mas">${R.todo ? 'Incluye el presupuesto de construcción y el cronograma valorado. ' : `El juego completo cuesta ${usd(T.total)} con IVA y añade presupuesto de construcción y cronograma valorado. `}Pagas ${usd(R.anticipo)} de anticipo y ${usd(R.saldo)} al recibir tus planos.</p>` : '<p>Escoge al menos un plano.</p>') +
+    (social ? `<div class="condicion"><h3>¿Es una vivienda de interés social?</h3><p>Si no lleva losas, el proyecto completo cuesta ${usd(V.precio)} + IVA. Un asesor la define contigo.</p><a class="enlace" target="_blank" rel="noopener" href="${AGIL.wa(`Hola ÁGILMENTE, quiero un asesor para una vivienda de interés social.\n\nÁrea: ${m2(T.area)} m²\nMi diseño: ${enlace(true)}`)}">Hablar con un asesor</a></div>` : '') +
+    `<div class="suelos mas">${PRECIOS.suelos('', false)}</div><p class="nota mas">El trámite en el municipio se cotiza aparte.</p>`;
+  if (foco) $(`[value="${foco}"]`, c)?.focus({ preventScroll: true });
+}
+$('#cotiza').addEventListener('change', e => { if (e.target.type !== 'checkbox') return; elegidos = $$('#cotiza input:checked').map(x => x.value); cotiza(); });
+function panel4() { const R = P.resumen(S); $('#tuCasa').textContent = `Tu casa: ${S.np > 1 ? `${S.np} plantas y ` : ''}${m2(R.area)} m² con ${P.lista(S).replace(/(\d) /g, '$1\u00a0')}.`; $('#enlaceD').value = enlace(true); cotiza(); }
 const arriba = () => { panel.scrollTop = 0; $('.panel>[data-p]:not([hidden])').scrollTop = 0; };
 $('#siQuiero').addEventListener('click', () => { pregunta.hidden = true; forma.hidden = false; mesa.classList.add('pide'); (movil.matches ? $('h2', forma) : $('#p_nombre')).focus({ preventScroll: true }); arriba(); });   // en el celular no se abre el teclado de golpe
 const comparte = !!navigator.share && movil.matches; if (comparte) $('#copia').textContent = 'Compartir';
@@ -732,12 +753,12 @@ $('#copia').addEventListener('click', async e => { const c = $('#enlaceD'), b = 
 forma.addEventListener('submit', async e => {
   e.preventDefault(); if (forma.website_url.value) return; const f = ficha(), n = f.R.n, v = k => forma[k].value.replace(/<[^>]*>/g, '').trim().substring(0, 200), boton = $('.enviar', forma), rot = boton.textContent, estado = $('.estado', forma);
   const corto = enlace(true).length < 330 ? enlace(true) : enlace(false), extra = ['recibidor', 'garaje', 'patio', 'lavanderia', 'local', 'estudio', 'porche', 'terraza', 'balcon', 'bodega'].filter(k => n[k]).map(k => P.TIPOS[k].n).join(', ');
-  const d = { action: 'saveLead', nombre: v('nombre'), cedula: '', telefono: v('telefono'), email: v('email'), canton: v('canton'), frente: String(S.a / 100), fondo: String(S.b / 100), terreno_regular: '', pisos: String(S.np), dormitorios: String(n.dormitorio || 0), banos: String((n.bano || 0) + (n.medio || 0)), espacios: extra, urgencia: '', subir_proyecto: 'Sí', comentarios: `${corto} ${f.breve}`.substring(0, Math.max(500, corto.length)), servicio: 'Planos' };
-  const w = AGIL.wa(['Hola ÁGILMENTE, diseñé mi casa en su web y quiero mis planos aprobados.', '', `Nombre: ${d.nombre}`, `Teléfono: ${d.telefono}`, `Cantón: ${d.canton}`, f.texto, '', `Mi diseño: ${enlace(true)}`].join('\n'));
+  const d = { action: 'saveLead', nombre: v('nombre'), cedula: '', telefono: v('telefono'), email: v('email'), canton: v('canton'), frente: String(S.a / 100), fondo: String(S.b / 100), terreno_regular: '', pisos: String(S.np), dormitorios: String(n.dormitorio || 0), banos: String((n.bano || 0) + (n.medio || 0)), espacios: extra, urgencia: '', subir_proyecto: 'Sí', comentarios: `${corto} ${PRECIOS.texto(precioDe())} ${f.breve}`.substring(0, Math.max(500, corto.length)), servicio: 'Planos' };
+  const w = AGIL.wa(['Hola ÁGILMENTE, diseñé mi casa en su web y quiero mis planos aprobados.', '', `Nombre: ${d.nombre}`, `Teléfono: ${d.telefono}`, `Cantón: ${d.canton}`, f.texto, '', `Cotización: ${PRECIOS.texto(precioDe())}`, '', `Mi diseño: ${enlace(true)}`].join('\n'));
   $$('[data-wa-d]').forEach(a => a.href = w); boton.disabled = true; boton.textContent = 'Enviando…'; estado.hidden = true; const ok = await AGIL.enviar(d); boton.disabled = false; boton.textContent = rot;
   if (ok) {                                                     // solo se paga un diseño terminado; con algo por corregir, primero lo ve un asesor
-    const c = PRECIOS.calcula(f.R.area, PRECIOS.TODOS), falta = P.pendientes(S), q = enlace(true).split('#')[1]; $('#pagaD').hidden = !c; $('#irPago').hidden = !!falta;
-    if (c) $('#cuentaD').textContent = falta ? 'Tu diseño tiene puntos por revisar. Un asesor los ve contigo antes del pago.' : `Tus planos completos cuestan ${PRECIOS.usd(c.total)} con IVA. Si quieres empezar ya, paga el 50 % de anticipo.`;
+    const c = precioDe(), falta = P.pendientes(S), q = enlace(true).split('#')[1] + (c && !c.todo ? '.' + c.lista.join('-') : ''); $('#pagaD').hidden = !c; $('#irPago').hidden = !!falta;
+    if (c) $('#cuentaD').textContent = falta ? 'Tu diseño tiene puntos por revisar. Un asesor los ve contigo antes del pago.' : `${c.todo ? 'Tus planos completos cuestan' : 'Los planos que escogiste cuestan'} ${PRECIOS.usd(c.total)} con IVA. Si quieres empezar ya, paga el 50 % de anticipo.`;
     $('#irPago').textContent = c ? `Pagar anticipo de ${PRECIOS.usd(c.anticipo)}` : ''; $('#irPago').href = 'pago.html#' + q; try { sessionStorage.setItem('agilmente_pago', q); sessionStorage.setItem('agilmente_cliente', JSON.stringify({ nombre: d.nombre, telefono: d.telefono, canton: d.canton })); } catch (x) {}
     forma.hidden = true; hecho.hidden = false; hecho.focus({ preventScroll: true }); arriba(); } else { estado.hidden = false; estado.scrollIntoView({ block: 'nearest' }); }
 });
