@@ -2,10 +2,11 @@
    Los datos y las reglas están en Proyectos.gs. Aquí solo se muestran. */
 {
 const $ = s => document.querySelector(s), { usd } = PRECIOS, caja = $('#proyecto'), aviso = $('#aviso');
-const [, codigo, clave] = /^#(P[0-9A-F]{20})(?:\.(K[0-9A-F]{20}))?$/.exec(location.hash) || [], quien = { proyecto: codigo, ...(clave ? { clave } : {}) };
+let [, codigo, clave] = /^#(P[0-9A-F]{20})(?:\.(K[0-9A-F]{20}))?$/.exec(location.hash) || [];
+const SESION = (() => { try { return JSON.parse(localStorage.getItem('agilmente_sesion')) || {}; } catch (e) { return {}; } })(), quien = { proyecto: codigo, ...(clave ? { clave } : {}), ...(SESION.token ? { token: SESION.token } : {}) };   // el equipo de un asesor que ya ingresó en atender.html
 const esc = t => String(t).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`), m2 = v => v.toLocaleString('es-EC', { maximumFractionDigits: 2 }) + ' m²', dif = c => (c > 0 ? '+' : c < 0 ? '−' : '') + usd(Math.abs(c));
 const pide = d => AGIL.pide({ ...quien, ...d }), link = `https://agilmente.org/proyecto.html#${codigo}`;
-const ERRORES = { margen: 'El área cambió más de lo permitido.', cambio: 'El proyecto cambió mientras lo veías. Ya está actualizado.', precio: 'El saldo cambió. Ya está actualizado.', turno: 'Eso todavía no se puede hacer. Ya actualizamos la página.', pagado: 'Este proyecto ya está pagado.', espera: 'Hay muchos pagos en este momento. Intenta en unos minutos.', cuenta: 'La transferencia no está disponible en este momento. Paga con tarjeta o con la app Payphone.' };
+const ERRORES = { margen: 'El área cambió más de lo permitido.', cambio: 'El proyecto cambió mientras lo veías. Ya está actualizado.', precio: 'El saldo cambió. Ya está actualizado.', turno: 'Eso todavía no se puede hacer. Ya actualizamos la página.', pagado: 'Este proyecto ya está pagado.', espera: 'Hay muchos pagos en este momento. Intenta en unos minutos.', cuenta: 'La transferencia no está disponible en este momento. Paga con tarjeta o con la app Payphone.', validar: 'Primero hay que validar la transferencia.' };
 const avisa = t => { aviso.hidden = !t; aviso.textContent = t || ''; if (t) aviso.scrollIntoView({ block: 'center' }); };
 let D; const esArt = () => D.planos === 'articulo', esEv = () => D.planos === 'evaluacion';
 
@@ -34,13 +35,35 @@ const areaDe = v => { const h = /#d(1[\w-]+)$/.exec(v.diseno), S = h && Plano.de
 const abre = (v, t, c = 'enlace') => { const h = /#(d1[\w-]+)$/.exec(v.diseno); return h ? `<a class="${c}" href="disenar.html?proyecto#${h[1]}~${codigo}${clave ? '~' + clave : ''}">${t}</a>` : ''; };
 const DECISION = { Inicial: 'La del anticipo', Aprobada: 'Aprobada', 'No aceptada': 'No aceptada', Reemplazada: 'Reemplazada por otra', 'Por decidir': 'Por decidir' };
 
+/* Transferencia por validar: el asesor ve la imagen y decide; el cliente ve en qué va o sube otra. */
+let imagen = '';
+function cajaPago() {
+  const t = D.porValidar; if (!t || t.no && !D.sinPago && (D.saldo <= 0 || D.rol === 'Asesor')) return '';
+  if (D.rol === 'Asesor') return t.no ? `<section class="py-cambio"><h2>El pago no se validó</h2><p>La carpeta está en la papelera de Drive. Si el cliente sube otro comprobante, se crea una nueva y podrás validarlo aquí.</p></section>`
+    : `<section class="py-cambio valida"><h2>¿Llegó esta transferencia?</h2><dl class="cot"><div class="total"><dt>Valor</dt><dd>${usd(t.valor)}</dd></div><div><dt>Código</dt><dd>${esc(t.codigo)}</dd></div></dl><div class="compro" id="compro">${imagen ? `<img alt="Comprobante que subió el cliente" src="data:image/jpeg;base64,${imagen}">` : '<p>Abriendo el comprobante…</p>'}</div><p><b>Revisa que el dinero esté en tu cuenta.</b> La imagen sola no es prueba.</p><div class="py-dos"><button class="btn" type="button" data-hace="llego">Sí, el dinero llegó</button><button class="btn-app" type="button" data-hace="nollego">No llegó</button></div><div id="seguroNo" hidden><p>${D.sinPago ? 'La carpeta del proyecto irá a la papelera de Drive. El cliente podrá subir otro comprobante.' : 'El saldo seguirá pendiente. El cliente podrá subir otro comprobante.'}</p><button class="btn-app" type="button" data-hace="nollego2">Confirmar que no llegó</button></div></section>`;
+  return t.no ? '<div id="otroComp"></div>' : `<section class="py-cambio py-avisa"><h2>Estamos validando tu pago</h2><p>Recibimos tu comprobante por ${usd(t.valor)}. Tu asesor confirma que el dinero llegó a la cuenta.${D.sinPago ? ` Si en ${t.plazo} días no se confirma, tendrás que subirlo otra vez.` : ''}</p><a class="btn" target="_blank" rel="noopener" href="${esc(AGIL.wa(`Hola ÁGILMENTE, soy ${D.cliente}. Ya subí el comprobante de mi transferencia.\n\nValor: ${usd(t.valor)}\nCódigo: ${t.codigo}\n\nMi proyecto: ${link}`))}">${ICONO}Avisar por WhatsApp</a></section>`;
+}
+function trasPinta() {
+  const t = D.porValidar; if (!t) return;
+  if (t.no && $('#otroComp')) { PRECIOS.transferencia($('#otroComp'), { codigo: t.codigo, valor: t.valor, proyecto: codigo, quieto: true, titulo: 'Tu pago no se validó', dice: 'El dinero no aparece en la cuenta. Si ya hiciste la transferencia, sube el comprobante correcto.' }, [`Nombre: ${D.cliente}`]); return; }
+  if (D.rol === 'Asesor' && !t.no && !imagen) pide({ action: 'verProyecto', atender: 'comprobante' }).then(r => { const c = $('#compro'); if (r.status === 'ok') { imagen = r.imagen; if (c) c.innerHTML = `<img alt="Comprobante que subió el cliente" src="data:image/jpeg;base64,${imagen.replace(/[^A-Za-z0-9+/=]/g, '')}">`; } else if (c) c.innerHTML = `<p>${r.codigo === 'sesion' ? 'Para ver la imagen y validar, ingresa con tu código en el <a href="atender.html">panel del asesor</a>.' : 'No se pudo abrir la imagen. Está en el expediente, en Drive.'}</p>`; });
+}
+const pieCliente = () => D.rol === 'Cliente' ? `<p class="soy"><a href="atender.html#${codigo}">Soy el asesor</a></p>` : SESION.nombre ? `<p class="soy">Atiendes como ${esc(SESION.nombre)}. <a href="atender.html">Ver todos los proyectos</a></p>` : '';
+const cajaLink = () => `<div class="guarda"><label for="miLink">${D.rol === 'Asesor' ? 'Enlace para el cliente' : 'Enlace de tu proyecto. Guárdalo: con él se aprueban los cambios'}</label><div><input id="miLink" readonly value="${link}"><button type="button" class="sec" data-hace="copia">Copiar</button></div></div>`;
 function pinta() {
+  if (!D.sinPago) return pintaTodo();
+  const v = D.versiones[0], as = D.rol === 'Asesor', dibujo = esArt() || esEv() || !/^https:\/\/agilmente\.org\/disenar\.html#d1[\w-]+$/.test(v.diseno) ? '' : `<a class="enlace" target="_blank" href="${v.diseno}">Ver el diseño</a>`;   // sin pago validado no hay cambios ni saldo
+  $('#titulo').textContent = as ? `Proyecto de ${D.cliente}` : 'Tu proyecto';
+  caja.innerHTML = `<p class="py-paso">${D.porValidar.no ? 'El pago no se validó.' : as ? 'Hay una transferencia por validar.' : 'Tu proyecto empieza cuando se valide el pago.'}</p>${cajaPago()}<section class="py-cambio ficha-art"><h2>${as ? 'Solicitud del cliente' : 'Tu solicitud'}</h2>${esArt() || esEv() ? PRECIOS.fichaHtml(v.diseno.replace(/ \| Boceto: \S+/, '')) : `<p><b>Planos:</b> ${m2(v.area)}, ${usd(v.total)} con IVA</p>${dibujo}`}</section>${as ? `<a class="btn-app py-link" target="_blank" rel="noopener" href="${esc(waA(`Hola ${D.cliente}, te escribo de ÁGILMENTE por tu proyecto: ${link}`))}">Escribir al cliente por WhatsApp</a>` : ''}${cajaLink()}${pieCliente()}`;
+  trasPinta();
+}
+function pintaTodo() {
   const ev = esEv(), sinPrecio = D.porAcordar, art = esArt(), yo = D.rol, V = D.versiones, vale = V.find(v => v.n === D.vale), espera = V.find(v => v.n === D.espera), ini = V[0], fin = D.listo && D.saldo <= 0 && !espera;
   const fecha = f => f.replace(/^(\d+)-(\d+)-(\d+).*/, '$3/$2/$1'), cerrada = fin && !D.entrega;
   const planos = D.planos ? D.planos.split(',').map(i => PRECIOS.PLANOS[i]?.[0].replace('Planos ', '')).join(', ') : 'juego completo';
   $('#titulo').textContent = yo === 'Asesor' ? `Proyecto de ${D.cliente}` : 'Tu proyecto';
   const paso = espera ? (espera.autor === yo ? `Esperando la respuesta ${yo === 'Asesor' ? 'del cliente' : 'de tu asesor'} al cambio propuesto.` : (ev ? 'Hay un precio por decidir.' : 'Hay un cambio por decidir.')) : sinPrecio ? (yo === 'Asesor' ? 'Habla con el cliente y registra aquí el área y el precio acordados.' : 'Tu asesor revisa tu obra contigo. El precio acordado aparecerá aquí para que lo aceptes.') : !D.listo ? (yo === 'Asesor' ? (art ? 'En redacción. Sube el artículo a la carpeta y márcalo como listo.' : 'En ajustes. Sube los planos a la carpeta y márcalos como listos.') : art ? 'En redacción. Tu asesor te avisa cuando esté lista la muestra.' : 'En ajustes. Tu asesor puede proponerte cambios, y tú también a él.') : D.saldo > 0 ? (yo === 'Asesor' ? `${art ? 'Artículo listo' : 'Planos listos'}. La carpeta se abre sola cuando el cliente pague el saldo.` : art ? 'Tu artículo está listo. Se descarga al pagar el saldo.' : 'Tus planos definitivos están listos. Se descargan al pagar el saldo.') : 'Proyecto entregado.';
-  let o = `<p class="py-paso">${paso}</p>`; const A = porAvisar(), ya = A && lee('agilmente_avisos')[A.k];
+  let o = `<p class="py-paso">${paso}</p>`; o += cajaPago(); const A = porAvisar(), ya = A && lee('agilmente_avisos')[A.k];
   if (yo === 'Cliente' && lee('agilmente_asesor')[codigo]) o += '<button class="btn-app" type="button" data-hace="asesor">Abrir como asesor</button>';
   if (A) o += `<section class="py-cambio py-avisa"><h2>${A.tit}</h2><p id="yaAviso">${ya ? 'Ya abriste el mensaje en WhatsApp. Si no lo enviaste, ábrelo otra vez.' : 'El mensaje ya está escrito, con el enlace del proyecto. Solo falta que lo envíes.'}</p><a class="btn" target="_blank" rel="noopener" data-avisa="${esc(A.k)}" href="${esc(waA(A.t))}">${ICONO}Enviar por WhatsApp</a></section>`;
   if (espera) {
@@ -61,19 +84,19 @@ function pinta() {
   if (yo === 'Cliente' && cerrada) o += `<p>La descarga de ${art ? 'tu artículo' : 'tus planos'} está cerrada. Escríbele a tu asesor para abrirla otra vez.</p>`;
   if (yo === 'Cliente' && D.entrega && D.hasta) o += `<p>Puedes ${art ? 'descargarlo' : 'descargarlos'} hasta el ${fecha(D.hasta)}. Guarda una copia.</p>`;
   if (D.entrega) o += `<a class="btn" target="_blank" rel="noopener" href="${esc(D.entrega)}">${yo === 'Asesor' ? (art ? 'Ver el artículo definitivo' : 'Ver los planos definitivos') : art ? 'Descargar mi artículo definitivo' : 'Descargar mis planos definitivos'}</a>`;
-  if (yo === 'Cliente' && D.listo && !espera && D.saldo > 0) o += `<button class="btn" type="button" data-hace="tarjeta">Pagar ${usd(D.saldo)} con tarjeta</button><button class="btn-app" type="button" data-hace="app">Pagar con la app Payphone</button>
+  if (yo === 'Cliente' && D.listo && !espera && D.saldo > 0 && (!D.porValidar || D.porValidar.no)) o += `<button class="btn" type="button" data-hace="tarjeta">Pagar ${usd(D.saldo)} con tarjeta</button><button class="btn-app" type="button" data-hace="app">Pagar con la app Payphone</button>
       <button class="btn-app" type="button" data-hace="transfer">Pagar por transferencia, solo Banco Pichincha</button><div id="cajaTransfer" hidden></div>`;
   if (ev) {} else if (art) { if (!fin) o += `<details class="py-tema"><summary>Proponer un cambio de tema</summary><label for="temaNuevo">Tema nuevo</label><textarea id="temaNuevo" maxlength="600"></textarea><label for="temaNota">Motivo del cambio</label><input id="temaNota" maxlength="300"><button class="btn" type="button" data-hace="tema">Enviar la propuesta</button></details>`; } else if (!fin) o += abre(espera || vale, espera ? 'Ajustar el diseño propuesto' : 'Abrir y ajustar el diseño', 'btn-app py-link'); else o += abre(vale, 'Ver el diseño final', 'btn-app py-link');
   if (!A) o += `<a class="btn-app py-link" target="_blank" rel="noopener" href="${esc(waA(yo === 'Asesor' ? `Hola ${D.cliente}, te escribo de ÁGILMENTE. Este es el enlace de tu proyecto: ${link}` : `Hola ÁGILMENTE, soy ${D.cliente}. Te escribo por mi proyecto: ${link}`))}">${yo === 'Asesor' ? 'Escribir al cliente por WhatsApp' : 'Escribirle a mi asesor por WhatsApp'}</a>`;
-  o += `<section><h2>Registro de cambios</h2><ol class="py-hist">${[...V].reverse().map(v => { const a = V[V.indexOf(v) - 1]; return `<li class="${v.n === D.vale ? 'vale' : ''}"><div><b>Versión ${v.n}</b><span>${DECISION[v.decision] || esc(v.decision)}${v.n === D.vale ? ', vigente' : ''}</span></div>${art ? PRECIOS.fichaHtml(v.diseno) : ev && v.n === ini.n ? `<p>${m2(v.area)}, anticipo de ${usd(Math.ceil(v.total / 2))}</p>` : `<p>${m2(v.area)}, ${usd(v.total)} con IVA</p>`}<p class="py-chica">${esc(v.autor)}, ${esc(v.fecha.replace(/^(\d+)-(\d+)-(\d+)/, '$3/$2/$1'))}${v.nota ? `. ${esc(v.nota)}` : ''}</p>${ev ? '' : abre(v, 'Ver esta versión')}</li>`; }).join('')}</ol></section>`;
-  o += `<div class="guarda"><label for="miLink">${yo === 'Asesor' ? 'Enlace para el cliente' : 'Enlace de tu proyecto. Guárdalo: con él se aprueban los cambios'}</label><div><input id="miLink" readonly value="${link}"><button type="button" class="sec" data-hace="copia">Copiar</button></div></div>`;
-  caja.innerHTML = o; totalEv();
+  o += `<section><h2>Registro de cambios</h2><ol class="py-hist">${[...V].reverse().map(v => { const a = V[V.indexOf(v) - 1]; return `<li class="${v.n === D.vale ? 'vale' : ''}"><div><b>Versión ${v.n}</b><span>${DECISION[v.decision] || esc(v.decision)}${v.n === D.vale ? ', vigente' : ''}</span></div>${art ? PRECIOS.fichaHtml(v.diseno) : ev && v.n === ini.n ? `<p>${m2(v.area)}, anticipo de ${usd(Math.ceil(v.total / 2))}</p>` : `<p>${m2(v.area)}, ${usd(v.total)} con IVA</p>`}<p class="py-chica">${esc(v.autor)}${v.asesor ? ` (${esc(v.asesor)})` : ''}, ${esc(v.fecha.replace(/^(\d+)-(\d+)-(\d+)/, '$3/$2/$1'))}${v.nota ? `. ${esc(v.nota)}` : ''}</p>${ev ? '' : abre(v, 'Ver esta versión')}</li>`; }).join('')}</ol></section>`;
+  o += cajaLink();
+  o += pieCliente(); caja.innerHTML = o; totalEv(); trasPinta();
 }
 async function carga() {
   if (!codigo) { caja.innerHTML = '<p>Este enlace no está completo. Pídele a tu asesor el enlace de tu proyecto.</p>'; return; }
   const r = await pide({ action: 'verProyecto' });
   if (r.status !== 'ok') { caja.innerHTML = `<p>${r.codigo === 'proyecto' ? 'No encontramos este proyecto. Revisa que el enlace esté completo.' : 'No pudimos abrir el proyecto. Revisa tu conexión y vuelve a cargar la página.'}</p>`; return; }
-  D = r; if (clave) guarda('agilmente_asesor', { ...lee('agilmente_asesor'), [codigo]: clave }); pinta();
+  D = r; if (D.clave) clave = D.clave; if (clave) guarda('agilmente_asesor', { ...lee('agilmente_asesor'), [codigo]: clave }); pinta();
 }
 const totalEv = () => { const p = $('#evTotal'); if (!p) return; const v = parseFloat($('#evPrecio').value.replace(/\s/g, '').replace(/\.(?=\d{3}(\D|$))/g, '').replace(',', '.')) * 100 || 0, t = Math.round(v) + Math.round(v * PRECIOS.IVA / 100); p.textContent = `Con IVA: ${usd(t)}. Menos lo pagado, queda un saldo de ${usd(t - D.pagado)}.`; };
 caja.addEventListener('input', totalEv);
@@ -81,10 +104,15 @@ caja.addEventListener('click', async e => {
   const w = e.target.closest('[data-avisa]'); if (w) { guarda('agilmente_avisos', { ...lee('agilmente_avisos'), [w.dataset.avisa]: 1 }); $('#yaAviso').textContent = 'Ya abriste el mensaje en WhatsApp. Si no lo enviaste, ábrelo otra vez.'; return; }
   const b = e.target.closest('[data-hace]'); if (!b || b.disabled) return; const h = b.dataset.hace, antes = b.textContent; avisa('');
   if (h === 'asesor') { location.hash = `${codigo}.${lee('agilmente_asesor')[codigo]}`; return; }
+  if (h === 'nollego') { $('#seguroNo').hidden = false; b.hidden = true; $('#seguroNo button').focus(); return; }
   if (h === 'copia') { const c = $('#miLink'); try { await navigator.clipboard.writeText(c.value); b.textContent = 'Copiado'; } catch (x) { c.select(); b.textContent = 'Selecciónalo'; } setTimeout(() => { b.textContent = antes; }, 2500); return; }
   if (h === 'tema' && $('#temaNuevo').value.trim().length < 10) { avisa('Escribe el tema nuevo con un poco más de detalle.'); return; }
   const art = esArt(), todos = [...caja.querySelectorAll('button')]; todos.forEach(x => { x.disabled = true; }); b.textContent = 'Un momento…';
-  if (h === 'precio') {
+  if (h === 'llego' || h === 'nollego2') {
+    const r = await pide({ action: 'verProyecto', atender: 'validar', llego: h === 'llego' });
+    if (r.status === 'ok') { D = r; if (D.clave) clave = D.clave; pinta(); avisa(h === 'llego' ? 'Pago validado. El proyecto ya empezó.' : 'Quedó como no validado.'); scrollTo({ top: 0 }); return; }
+    if (r.codigo === 'cambio') await carga(); avisa(r.codigo === 'sesion' ? 'Tu ingreso ya no es válido. Entra otra vez en el panel del asesor.' : r.codigo === 'cambio' ? 'Esta transferencia ya estaba decidida.' : 'No se pudo guardar. Intenta de nuevo.');
+  } else if (h === 'precio') {
     const n = i => parseFloat($(i).value.replace(/\s/g, '').replace(/\.(?=\d{3}(\D|$))/g, '').replace(',', '.')), r = await pide({ action: 'guardarVersion', area: n('#evArea'), precio: Math.round(n('#evPrecio') * 100), nota: $('#evNota').value.trim() });
     if (r.status === 'ok') { D = r; pinta(); avisa('Precio registrado. Envíaselo a tu cliente con el botón de abajo.'); return; }
     avisa({ igual: 'Ese precio ya está registrado.', diseno: 'Revisa el área y el precio.' }[r.codigo] || 'No se pudo guardar. Intenta de nuevo.');
