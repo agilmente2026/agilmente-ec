@@ -12,7 +12,7 @@
 <meta name="twitter:card" content="summary_large_image"><meta name="theme-color" content="#ffffff">
 <link rel="icon" href="favicon.svg" type="image/svg+xml"><link rel="icon" href="favicon.ico" sizes="48x48"><link rel="apple-touch-icon" href="favicon.png"><link rel="manifest" href="site.webmanifest">
 <link rel="preload" href="assets/montserrat.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="estilos.css?v=3fb49042">
+<link rel="stylesheet" href="estilos.css?v=eb58714a">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"ProfessionalService","name":"Ágilmente","url":"https://agilmente.org/","logo":"https://agilmente.org/assets/icono-512.png","image":"https://agilmente.org/compartir.png","email":"agilmente.ec@gmail.com","slogan":"Lo que necesitas, al alcance de tus manos.","areaServed":["Portoviejo","Manta","Manabí"],"address":{"@type":"PostalAddress","addressRegion":"Manabí","addressCountry":"EC"}}</script>
 </head>
 <body>
@@ -44,11 +44,11 @@
       <figcaption>Vivienda de ejemplo, 10.00 × 7.50 m</figcaption>
     </figure>
     <div class="capas" role="group" aria-label="Capas del proyecto">
-      <button type="button" data-c="arq" data-id="arq" data-detalle="Diseño de plantas, fachadas, cortes y detalles constructivos." aria-pressed="false"><span>Arquitectónico</span><span class="precio oferta"><s><i class="solo-voz">Antes </i>$5,00</s> <em>−25 %</em> <b>Ahora $3,75 por m²</b></span></button>
-      <button type="button" data-c="estr" data-id="estr" data-detalle="Cálculo y diseño estructural cumpliendo NEC." aria-pressed="false"><span>Estructural</span><span class="precio oferta"><s><i class="solo-voz">Antes </i>$3,00</s> <em>−25 %</em> <b>Ahora $2,25 por m²</b></span></button>
-      <button type="button" data-c="elec" data-id="elec" data-detalle="Instalaciones eléctricas residenciales y comerciales." aria-pressed="false"><span>Eléctrico</span><span class="precio oferta"><s><i class="solo-voz">Antes </i>$2,00</s> <em>−25 %</em> <b>Ahora $1,50 por m²</b></span></button>
-      <button type="button" data-c="hidro" data-id="hidro" data-detalle="Redes de agua potable, aguas servidas y lluvias." aria-pressed="false"><span>Hidrosanitario</span><span class="precio oferta"><s><i class="solo-voz">Antes </i>$2,00</s> <em>−25 %</em> <b>Ahora $1,50 por m²</b></span></button>
-      <button type="button" data-c="todo" data-id="flash" data-detalle="Proyecto completo para viviendas sencillas y funcionales. Portoviejo y Manta." aria-pressed="true"><span>Todo junto</span><span class="precio oferta"><s><i class="solo-voz">Antes </i>$12,00</s> <em>−35 %</em> <b>Ahora $7,80 por m²</b></span></button>
+      <button type="button" data-c="arq" data-id="arq" data-detalle="Diseño de plantas, fachadas, cortes y detalles constructivos." aria-pressed="false"><span>Arquitectónico</span><span class="precio oferta" data-tarifa="arq"><s><i class="solo-voz">Antes </i>$5,00</s> <em>−25 %</em> <b>Ahora $3,75 por m²</b></span></button>
+      <button type="button" data-c="estr" data-id="estr" data-detalle="Cálculo y diseño estructural cumpliendo NEC." aria-pressed="false"><span>Estructural</span><span class="precio oferta" data-tarifa="estr"><s><i class="solo-voz">Antes </i>$3,00</s> <em>−25 %</em> <b>Ahora $2,25 por m²</b></span></button>
+      <button type="button" data-c="elec" data-id="elec" data-detalle="Instalaciones eléctricas residenciales y comerciales." aria-pressed="false"><span>Eléctrico</span><span class="precio oferta" data-tarifa="elec"><s><i class="solo-voz">Antes </i>$2,00</s> <em>−25 %</em> <b>Ahora $1,50 por m²</b></span></button>
+      <button type="button" data-c="hidro" data-id="hidro" data-detalle="Redes de agua potable, aguas servidas y lluvias." aria-pressed="false"><span>Hidrosanitario</span><span class="precio oferta" data-tarifa="hidro"><s><i class="solo-voz">Antes </i>$2,00</s> <em>−25 %</em> <b>Ahora $1,50 por m²</b></span></button>
+      <button type="button" data-c="todo" data-id="flash" data-detalle="Proyecto completo para viviendas sencillas y funcionales. Portoviejo y Manta." aria-pressed="true"><span>Todo junto</span><span class="precio oferta" data-tarifa="flash"><s><i class="solo-voz">Antes </i>$12,00</s> <em>−35 %</em> <b>Ahora $7,80 por m²</b></span></button>
     </div>
     <div class="accion">
       <p class="detalle" id="detalle" aria-live="polite">Proyecto completo para viviendas sencillas y funcionales. Portoviejo y Manta.</p>
@@ -57,7 +57,7 @@
     </div>
   </div>
   <ul class="aparte" id="extra">
-    <li><h3>¿Tu casa es de interés social?</h3><span class="precio">$300 + IVA</span><p>Vivienda de hasta 60 m², sin losas. Pagas el 50 % y un asesor la define contigo. Recibes el proyecto completo, listo para cargar en el municipio. No incluye estudio de suelos ni trámite municipal. <a href="asesor.html#social">Empezar</a></p></li>
+    <li><h3>¿Tu casa es de interés social?</h3><span class="precio" data-tarifa="social">$300 + IVA</span><p>Vivienda de hasta 60 m², sin losas. Pagas el 50 % y un asesor la define contigo. Recibes el proyecto completo, listo para cargar en el municipio. No incluye estudio de suelos ni trámite municipal. <a href="asesor.html#social">Empezar</a></p></li>
     <li data-id="municipal"><h3>¿Y el trámite en el municipio?</h3><span class="precio">Desde $100</span><p data-desc>Guía en el proceso de aprobación ante el municipio.</p></li>
   </ul>
 </section>
@@ -100,7 +100,7 @@
   </div>
   <small>© 2026 Ágilmente. Manabí, Ecuador.</small>
 </footer>
-<script src="precios.js?v=f0b77c5d"></script>
+<script src="precios.js?v=8bd12d58"></script>
 <script src="app.js?v=be42641e"></script>
 </body>
 </html>

@@ -12,7 +12,7 @@
 <meta name="twitter:card" content="summary_large_image"><meta name="theme-color" content="#1C3472"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Diseña tu casa">
 <link rel="icon" href="favicon.svg" type="image/svg+xml"><link rel="icon" href="favicon.ico" sizes="48x48"><link rel="apple-touch-icon" href="favicon.png"><link rel="manifest" href="disenar.webmanifest">
 <link rel="preload" href="assets/montserrat.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="estilos.css?v=3fb49042">
+<link rel="stylesheet" href="estilos.css?v=eb58714a">
 <link rel="preload" href="plano.js?v=e22c8a50" as="script">
 </head>
 <body class="taller">
@@ -45,7 +45,6 @@
     <div class="tostada" id="tostada" role="status" hidden><span></span><button type="button" hidden></button></div>
     <button type="button" class="chip" id="chip" data-act="avisos" hidden></button>
     <div class="opciones" id="opciones" role="group" aria-label="Distribuciones" hidden><button type="button" data-act="opMenos" aria-label="Distribución anterior"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><span id="cualOp" aria-live="polite"></span><button type="button" data-act="opMas" aria-label="Distribución siguiente"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button></div>
-    <button type="button" class="cuanto" id="cuanto" data-paso="4" hidden></button>
     <p class="oculto" id="voz" aria-live="polite"></p>
   </section>
   <button type="button" class="fab" id="fab" data-act="fab" aria-expanded="false" aria-controls="panel"></button>
@@ -70,15 +69,15 @@
       <div class="seg" id="enPlanta" role="group" aria-label="Planta" hidden></div>
       <div class="medidor" id="medidor"></div>
       <ul class="pide" id="pide"></ul>
-      <div class="sigue"><p id="cuentaPide" role="status"></p><p class="cuanto-p" hidden></p><button type="button" class="btn" id="sigue2" data-paso="2">Ver mi casa</button></div>
+      <div class="sigue"><p id="cuentaPide" role="status"></p><button type="button" class="btn" id="sigue2" data-paso="2">Ver mi casa</button></div>
     </div>
     <div data-p="2" hidden>
       <div id="caja"></div>
-      <div class="sigue mas"><p id="cuentaCasa"></p><p class="cuanto-p" hidden></p><button type="button" class="btn" data-paso="3">Ubicar las columnas</button></div>
+      <div class="sigue mas"><p id="cuentaCasa"></p><button type="button" class="btn" data-paso="3">Ubicar las columnas</button></div>
     </div>
     <div data-p="3" hidden>
       <div id="cajaCol" aria-live="polite"></div>
-      <div class="sigue mas"><p class="cuanto-p" hidden></p><button type="button" class="btn" data-paso="4">Ver mi cotización</button><button type="button" class="enlace" data-paso="2">Volver a los cuartos</button></div>
+      <div class="sigue mas"><button type="button" class="btn" data-paso="4">Ver mi cotización</button><button type="button" class="enlace" data-paso="2">Volver a los cuartos</button></div>
     </div>
     <div data-p="4" hidden>
       <div id="pregunta">
@@ -104,6 +103,6 @@
     </div>
   </section>
 </main>
-<script src="app.js?v=be42641e"></script><script src="plano.js?v=e22c8a50"></script><script src="precios.js?v=f0b77c5d"></script><script src="disena.js?v=519af863"></script>
+<script src="app.js?v=be42641e"></script><script src="plano.js?v=e22c8a50"></script><script src="precios.js?v=8bd12d58"></script><script src="disena.js?v=adb90f61"></script>
 </body>
 </html>

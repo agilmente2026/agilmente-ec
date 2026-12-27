@@ -39,9 +39,7 @@ function visible() { const [t, r, a, l] = tapas; return { x0: vista.x + l * u, y
 /* ---------- El diseño ---------- */
 let verCol = true, malas = [];                                 // columnas a la vista mientras se arreglan los ambientes; aparecen cuando ya se definieron
 const conCol = () => paso === 2 && verCol && !!S.e;
-let espera_; function pideCuanto() { cancelAnimationFrame(espera_); espera_ = requestAnimationFrame(() => cuanto()); }
 function deduce() {
-  pideCuanto();
   if (!gesto && P.debeL(S)) S = P.abreL(S, !tocado);
   z = P.zona(S); G = (paso >= 3 || conCol()) && P.plantas(S)[0].length ? P.columnas(S) : null; V = P.vanos(S, G ? G.K : []); N = P.nombres(S); gran = P.principal(S); avisos = P.revisa(S, V); malas = paso === 2 && G ? P.estorban(S, G, V) : [];
   const esq = S.np > 1 && S.es.t === 'L' && !S.es.lb && S.c.find(r => r.t === 'escalera'); if (esq && paso === 2) avisos.push({ k: 'esq', id: esq.id, m: 'Escalera: su esquina libre no se puede usar porque la entrada o la llegada topa con un cuarto. Gírala, voltéala o deja paso delante.' });
@@ -757,12 +755,7 @@ function ficha() {
 }
 /* La cotización sale de los m² del diseño: cambia con cada ambiente que se agrega, se quita o se mueve. */
 let elegidos = [...PRECIOS.TODOS];
-const { usd } = PRECIOS, precioDe = (ids = elegidos) => !S || !P.plantas(S)[0].length ? null : proy?.d ? PRECIOS.deProyecto(P.resumen(S).area, proy.d.planos, proy.d.tarifa) : PRECIOS.calcula(P.resumen(S).area, ids);
-function cuanto() {
-  const c = paso > 1 && paso < 4 ? precioDe(PRECIOS.TODOS) : null, b = $('#cuanto');
-  $$('.cuanto-p').forEach(p => { p.hidden = !c; if (c) p.innerHTML = proy ? `Total con este cambio: <b>${usd(c.total)}</b> con IVA` : `Planos completos: <span class="oferta">${PRECIOS.oferta(usd(c.normal), c.desc, usd(c.sub))}</span> + IVA`; });
-  b.hidden = !c || paso < 2; if (c) { b.innerHTML = proy ? `<b>${usd(c.total)}</b> con IVA` : `<b>${usd(c.sub)}</b> + IVA`; b.setAttribute('aria-label', `Planos completos, ${usd(c.sub)} más IVA. Ver mi cotización`); }
-}
+const { usd } = PRECIOS, precioDe = (ids = elegidos) => !S || !P.plantas(S)[0].length ? null : proy?.d ? PRECIOS.deProyecto(P.resumen(S).area, proy.d.planos, proy.d.tarifa, proy.d.tarifas) : PRECIOS.calcula(P.resumen(S).area, ids);
 function cotizaProyecto() {
   const c = $('#cotiza'), d = proy.d, R = precioDe(), b = $('#siQuiero'), nota = $('#notaCambio')?.value || ''; $('#pregunta h2').textContent = 'Cambio en el proyecto'; $('#detalles').hidden = $('.guarda').hidden = true; mesa.dataset.hoja = 'larga';
   if (!d) { c.innerHTML = `<p>${proy.falla ? 'No pudimos abrir el proyecto. Revisa tu conexión y vuelve a cargar la página.' : 'Abriendo el proyecto…'}</p>`; b.disabled = true; return; }
@@ -776,19 +769,20 @@ async function guardaCambio() {
   b.disabled = true; b.textContent = 'Guardando…'; const r = await AGIL.pide({ action: 'guardarVersion', ...quien(), diseno: enlace(true), area: R.area, nota }); if (r.status === 'ok') return aProyecto();
   b.disabled = false; b.textContent = 'Guardar y proponer este cambio'; av.hidden = false; av.textContent = r.codigo === 'cerrado' ? 'Este proyecto ya está entregado.' : r.codigo === 'igual' ? 'Este diseño es igual al último guardado.' : r.codigo === 'margen' ? `El área no puede variar más de ${PRECIOS.MARGEN} % frente a la del anticipo.` : 'No pudimos guardar el cambio. Intenta de nuevo.';
 }
-if (proy) AGIL.pide({ action: 'verProyecto', ...quien() }).then(r => { if (r.status === 'ok') proy.d = r; else proy.falla = true; pideCuanto(); if (paso === 4) cotiza(); });
+if (proy) AGIL.pide({ action: 'verProyecto', ...quien() }).then(r => { if (r.status === 'ok') proy.d = r; else proy.falla = true; if (paso === 4) cotiza(); });
 function cotiza() {
   if (proy) return cotizaProyecto();
   const R = precioDe(), T = precioDe(PRECIOS.TODOS), c = $('#cotiza'); $('#siQuiero').disabled = !R; if (!T) { c.innerHTML = '<p>Agrega ambientes a tu casa para ver el precio.</p>'; return; }
   const foco = c.contains(document.activeElement) ? document.activeElement.value : '', V = PRECIOS.VIS, social = S.np === 1 && T.area <= V.max && V.precio < T.sub;
-  const dR = R?.todo ? PRECIOS.DESC_TODO : PRECIOS.DESC_WEB;
-  c.innerHTML = `<fieldset class="mas"><legend>Escoge tus planos</legend><div class="cot-planos">${PRECIOS.TODOS.map((id, i) => `<label><input type="checkbox" value="${id}"${elegidos.includes(id) ? ' checked' : ''}><span>${T.filas[i].nombre.replace('Planos ', '').replace(/^./, x => x.toUpperCase())}</span><span class="oferta">${PRECIOS.oferta(usd(T.filas[i].normal), dR, usd(Math.round(T.filas[i].normal * (100 - dR) / 100)))}</span></label>`).join('')}</div></fieldset>` +
-    (R ? `<dl class="cot"><div class="antes"><dt>${R.todo ? 'Juego completo' : R.lista.length > 1 ? `${R.lista.length} planos` : 'Un plano'}, ${m2(R.area)} m²</dt><dd><s>${usd(R.normal)}</s></dd></div><div class="baja"><dt>Descuento del ${R.desc} %${R.todo ? ' por el juego completo' : ' por contratar en la web'}</dt><dd>−${usd(R.normal - R.sub)}</dd></div><div class="mas"><dt>Subtotal</dt><dd>${usd(R.sub)}</dd></div><div class="mas"><dt>IVA ${PRECIOS.IVA} %</dt><dd>${usd(R.iva)}</dd></div><div class="total"><dt>Total con IVA</dt><dd>${usd(R.total)}</dd></div></dl>
+  const dR = i => R?.todo ? PRECIOS.T.todo : PRECIOS.T[PRECIOS.TODOS[i]][1];   // el precio solo se ve en este paso (pedido de Joaquín, 27 de diciembre)
+  c.innerHTML = `<fieldset class="mas"><legend>Escoge tus planos</legend><div class="cot-planos">${PRECIOS.TODOS.map((id, i) => `<label><input type="checkbox" value="${id}"${elegidos.includes(id) ? ' checked' : ''}><span>${T.filas[i].nombre.replace('Planos ', '').replace(/^./, x => x.toUpperCase())}</span><span class="oferta">${PRECIOS.oferta(usd(T.filas[i].normal), dR(i), usd(Math.round(T.filas[i].normal * (100 - dR(i)) / 100)))}</span></label>`).join('')}</div></fieldset>` +
+    (R ? `<dl class="cot"><div class="antes"><dt>${R.todo ? 'Juego completo' : R.lista.length > 1 ? `${R.lista.length} planos` : 'Un plano'}, ${m2(R.area)} m²</dt><dd>${R.normal > R.sub ? `<s>${usd(R.normal)}</s>` : usd(R.normal)}</dd></div>${R.normal > R.sub ? `<div class="baja"><dt>Descuento${R.desc ? ` del ${R.desc} %` : ''}${R.todo ? ' por el juego completo' : ' por contratar en la web'}</dt><dd>−${usd(R.normal - R.sub)}</dd></div>` : ''}<div class="mas"><dt>Subtotal</dt><dd>${usd(R.sub)}</dd></div><div class="mas"><dt>IVA ${PRECIOS.IVA} %</dt><dd>${usd(R.iva)}</dd></div><div class="total"><dt>Total con IVA</dt><dd>${usd(R.total)}</dd></div></dl>
       <p class="mas">${R.todo ? 'Incluye el presupuesto de construcción y el cronograma valorado. ' : `El juego completo cuesta ${usd(T.total)} con IVA y añade presupuesto de construcción y cronograma valorado. `}Pagas ${usd(R.anticipo)} de anticipo y ${usd(R.saldo)} al recibir tus planos.</p>` : '<p>Escoge al menos un plano.</p>') +
     (social ? `<div class="condicion"><h3>¿Es una vivienda de interés social?</h3><p>Si no lleva losas, el proyecto completo cuesta ${usd(V.precio)} + IVA. Pagas ${usd(Math.ceil(V.precio * (100 + PRECIOS.IVA) / 200))} de anticipo y un asesor la define contigo.</p><a class="enlace" href="asesor.html#social~${enlace(true).split('#')[1]}">Seguir con interés social</a></div>` : '') +
     `<div class="suelos mas">${PRECIOS.suelos('', false)}</div><p class="nota mas">El trámite en el municipio se cotiza aparte.</p>`;
   if (foco) $(`[value="${foco}"]`, c)?.focus({ preventScroll: true });
 }
+document.addEventListener('tarifas', () => { if (paso === 4 && S) cotiza(); });
 $('#cotiza').addEventListener('change', e => { if (e.target.type !== 'checkbox') return; elegidos = $$('#cotiza input:checked').map(x => x.value); cotiza(); });
 function panel4() { const R = P.resumen(S); $('#tuCasa').textContent = `Tu casa: ${S.np > 1 ? `${S.np} plantas y ` : ''}${m2(R.area)} m² con ${P.lista(S).replace(/(\d) /g, '$1\u00a0')}.`; $('#enlaceD').value = enlace(true); cotiza(); }
 const arriba = () => { panel.scrollTop = 0; $('.panel>[data-p]:not([hidden])').scrollTop = 0; };

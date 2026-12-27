@@ -924,12 +924,7 @@ fieldset.tramo+fieldset.tramo{margin-top:0}
 #resultado{margin-bottom:22px}#resultado>*+*{margin-top:14px}
 
 /* Cotización dentro del diseñador */
-.cuanto-p s,.cot s{color:var(--texto);font-weight:500}
-.cuanto{position:absolute;left:14px;top:74px;z-index:1;min-height:44px;padding:6px 14px;border:0;border-radius:14px;background:var(--noche);color:#fff;font:600 14px/1.2 Montserrat,"Segoe UI",sans-serif;font-variant-numeric:tabular-nums;cursor:pointer}
-.cuanto b{font-size:16px;font-weight:800;color:var(--celeste)}
-.cuanto[hidden]{display:none}
-@media(min-width:1000px) and (min-height:521px){.cuanto{display:none}}
-@media(max-width:999px),(max-height:520px){.cuanto{left:10px;top:calc(var(--arriba) + 54px);background:var(--vidrio);transition:opacity .14s}.moviendo .cuanto,.limpia .cuanto,.elige .cuanto,.plano-vivo:has(#pista:not([hidden])) .cuanto{opacity:0;visibility:hidden}}
+.cot s{color:var(--texto);font-weight:500}
 #cotiza{display:grid;gap:14px}#cotiza fieldset{margin:0}#cotiza legend{margin-bottom:8px;font-size:15px;font-weight:700;letter-spacing:0;color:var(--noche)}
 .cot-planos{display:grid;gap:7px}
 .cot-planos label{display:grid;grid-template-columns:24px 1fr auto;gap:11px;align-items:center;min-height:46px;padding:7px 12px;border:1.5px solid var(--linea);border-radius:11px;font-size:15px;line-height:1.3;font-weight:600;cursor:pointer}
@@ -1131,3 +1126,12 @@ fieldset.tramo+fieldset.tramo{margin-top:0}
 .soy{font-size:15px;color:var(--texto);text-align:center}.soy a{color:var(--marino);font-weight:700}
 .atiende form{display:grid;gap:16px}.atiende form[hidden]{display:none}.atiende #panel{display:grid;gap:20px}.atiende #panel[hidden]{display:none}.atiende .c{margin:0}#lista{display:grid;gap:26px}#lista h2{font-size:19px;color:var(--marino);margin-bottom:10px}#lista h2 span{display:inline-block;min-width:26px;padding:2px 8px;border-radius:13px;background:var(--hielo);font-size:15px;text-align:center}
 .at-lista{display:grid;gap:10px;margin:0;padding:0;list-style:none}.at-lista a{display:grid;grid-template-columns:1fr auto;gap:3px 12px;padding:14px 16px;border:1.5px solid var(--linea);border-radius:12px;color:var(--noche);text-decoration:none}.at-lista a:hover{border-color:var(--marino)}.at-lista b{overflow-wrap:anywhere}.at-lista span{font-weight:800;color:var(--marino);font-variant-numeric:tabular-nums}.at-lista small{grid-column:1/-1;font-size:15px;color:var(--texto);overflow-wrap:anywhere}.at-lista .ya a{border:2px solid var(--marino);background:var(--hielo)}
+
+/* Panel de administrador */
+.admin #panel{gap:34px}.admin #panel>section{display:grid;gap:14px}.admin #panel>section>p,.admin form>p{margin:0}.admin h2{margin:0;font-size:22px;color:var(--marino)}
+.admin .btn{justify-self:start}.ad-dos{display:grid;gap:16px}.ad-bot{display:flex;flex-wrap:wrap;gap:10px}.ad-bot>*{margin:0}
+.ad-rubro{display:grid;grid-template-columns:1fr 1fr;gap:8px 12px;margin:0 0 12px;padding:14px;border:1.5px solid var(--linea);border-radius:12px}.admin .ad-rubro legend{margin:0;padding:0 6px;font-size:17px;line-height:1.3;font-weight:700;color:var(--marino)}.ad-rubro p{grid-column:1/-1;margin:0;font-variant-numeric:tabular-nums}
+.ad-us,.ad-hist{display:grid;gap:10px;margin:0;padding:0;list-style:none}.ad-us li{display:grid;gap:10px;padding:14px 16px;border:1.5px solid var(--linea);border-radius:12px}.ad-us li.no{background:var(--hielo)}.ad-us b{color:var(--marino);font-size:18px}.ad-us small,.ad-hist small{display:block;color:var(--texto);font-size:14.5px}
+.ad-us .ad-bot button{min-height:44px;padding:8px 14px;font-size:15px}.ad-hist li{padding-bottom:10px;border-bottom:1px solid var(--bruma);overflow-wrap:anywhere}
+.ad-nuevo{border:2px solid var(--celeste)}.ad-cod{font-size:24px;font-weight:800;letter-spacing:.04em;color:var(--marino);font-variant-numeric:tabular-nums}
+@media(min-width:760px){.ad-dos{grid-template-columns:1fr 1fr;align-items:end}}

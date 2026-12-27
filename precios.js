@@ -1,20 +1,24 @@
 /* Precio de los planos por m² de construcción. Una sola tabla para el diseñador, la portada y la página de pago.
    Todo en centavos, para que lo que se muestra y lo que se cobra sean el mismo número. */
 {
-const PLANOS = { arq: ['Planos arquitectónicos', 500], estr: ['Planos estructurales y memoria de cálculo', 300], elec: ['Planos eléctricos', 200], hidro: ['Planos hidrosanitarios', 200] };
+const PLANOS = { arq: ['Planos arquitectónicos'], estr: ['Planos estructurales y memoria de cálculo'], elec: ['Planos eléctricos'], hidro: ['Planos hidrosanitarios'] };
+/* Tarifas vigentes. Se cambian en admin.html y las guarda el servidor, que es el que cobra. Lo de aquí es la tabla inicial, por si no hay conexión.
+   Cada rubro: centavos por m² y descuento de la web. todo: descuento del juego completo. social y art: precio sin IVA. */
+let T = { arq: [500, 25], estr: [300, 25], elec: [200, 25], hidro: [200, 25], todo: 35, social: 30000, art: 40000 };
+const sirve = t => !!t && ['arq', 'estr', 'elec', 'hidro'].every(i => t[i]?.[0] > 0 && t[i][1] >= 0) && t.todo >= 0 && t.social > 0 && t.art > 0;
+try { const g = JSON.parse(localStorage.getItem('agilmente_tarifas')); if (sirve(g)) T = g; } catch (e) {}
 const MARGEN = 20;   // cuánto puede variar el área después del anticipo, en %. La misma cifra está en Pagos.gs
 const rango = a => [Math.ceil(a * (100 - MARGEN)) / 100, Math.floor(a * (100 + MARGEN)) / 100];
-const DESC_WEB = 25, DESC_TODO = 35, IVA = 15, EXIGEN_SUELOS = ['Portoviejo', 'Manta'];
-const VIS = { max: 60, precio: 30000 };   // vivienda de interés social sin losas: proyecto completo, sin IVA. La misma tabla está en Pagos.gs, que es la que cobra
-const ARTICULO = 40000;   // redacción de un artículo, sin IVA. La misma cifra está en Pagos.gs, que es la que cobra
+const IVA = 15, EXIGEN_SUELOS = ['Portoviejo', 'Manta'];
+const VIS = { max: 60, get precio() { return T.social; } };   // vivienda de interés social sin losas: proyecto completo, sin IVA
 const DATOS = { si: 'Sí, tiene datos', parte: 'Tiene una parte', no: 'Empieza de cero' };
 const TODOS = Object.keys(PLANOS);
 
-function calcula(area, ids, vis) {
+function calcula(area, ids, vis, X = T) {
   area = Math.round(area * 100) / 100;
   const lista = TODOS.filter(i => ids.includes(i)); if (!(area >= 1 && area <= 5000) || !lista.length) return null;
-  const todo = lista.length === TODOS.length, desc = todo ? DESC_TODO : DESC_WEB;
-  const filas = lista.map(i => { const normal = Math.round(area * PLANOS[i][1]); return { id: i, nombre: PLANOS[i][0], normal, valor: Math.round(normal * (100 - desc) / 100) }; });
+  const todo = lista.length === TODOS.length, dd = i => todo ? X.todo : X[i][1], desc = lista.every(i => dd(i) === dd(lista[0])) ? dd(lista[0]) : 0;   // desc en 0: cada plano lleva el suyo
+  const filas = lista.map(i => { const normal = Math.round(area * X[i][0]); return { id: i, nombre: PLANOS[i][0], normal, desc: dd(i), valor: Math.round(normal * (100 - dd(i)) / 100) }; });
   const suma = k => filas.reduce((s, f) => s + f[k], 0), normal = suma('normal'), tablaSub = suma('valor'), social = !!vis && todo && area <= VIS.max && VIS.precio < tablaSub, sub = social ? VIS.precio : tablaSub, iva = Math.round(sub * IVA / 100), total = sub + iva, anticipo = Math.ceil(total / 2);
   return { area, lista, todo, vis: social, desc, filas, normal, sub, iva, total, anticipo, saldo: total - anticipo };
 }
@@ -24,17 +28,17 @@ const suelos = (canton, estr) => {
   const si = EXIGEN_SUELOS.includes(canton), donde = si ? `En ${canton} es necesario` : 'En los cantones que lo exigen, como Portoviejo y Manta, es necesario';
   return `<h3>El estudio de suelos no está incluido</h3><p>${donde} para elaborar los planos estructurales. Se contrata aparte.${estr && si ? ' Tenlo listo antes de empezar.' : ''}</p>`;
 };
-const tabla = R => `<table class="tabla-precio"><caption>${R.todo ? 'Juego completo de planos' : 'Tus planos'}, ${m2(R.area)} m² de construcción</caption><tbody>${R.filas.map(f => `<tr><th scope="row">${f.nombre}</th><td class="oferta">${R.vis ? usd(f.normal) : oferta(usd(f.normal), R.desc, usd(f.valor))}</td></tr>`).join('')}
-  <tr class="menos"><th scope="row">${R.vis ? 'Precio preferencial, vivienda de interés social' : `Ahorras ${R.desc} % ${R.todo ? 'por el juego completo' : 'por contratar en la web'}`}</th><td>${R.vis ? '−' : ''}${usd(R.normal - R.sub)}</td></tr>${R.todo && !R.vis ? '<tr class="menos"><th scope="row">Presupuesto de construcción y cronograma valorado</th><td>Incluidos</td></tr>' : ''}
+const tabla = R => `<table class="tabla-precio"><caption>${R.todo ? 'Juego completo de planos' : 'Tus planos'}, ${m2(R.area)} m² de construcción</caption><tbody>${R.filas.map(f => `<tr><th scope="row">${f.nombre}</th><td class="oferta">${R.vis ? usd(f.normal) : oferta(usd(f.normal), f.desc, usd(f.valor))}</td></tr>`).join('')}
+  ${R.normal > R.sub ? `<tr class="menos"><th scope="row">${R.vis ? 'Precio preferencial, vivienda de interés social' : `Ahorras ${R.desc ? `${R.desc} % ` : ''}${R.todo ? 'por el juego completo' : 'por contratar en la web'}`}</th><td>${R.vis ? '−' : ''}${usd(R.normal - R.sub)}</td></tr>` : ''}${R.todo && !R.vis ? '<tr class="menos"><th scope="row">Presupuesto de construcción y cronograma valorado</th><td>Incluidos</td></tr>' : ''}
   <tr><th scope="row">Subtotal</th><td>${usd(R.sub)}</td></tr><tr><th scope="row">IVA ${IVA} %</th><td>${usd(R.iva)}</td></tr><tr class="total"><th scope="row">Total</th><td>${usd(R.total)}</td></tr></tbody></table>`;
 const texto = R => `${R.vis ? 'Vivienda de interés social sin losas, proyecto completo' : R.todo ? 'Juego completo' : R.filas.map(f => f.nombre).join(', ')}; ${m2(R.area)} m²; ${usd(R.sub)} + IVA = ${usd(R.total)} (anticipo ${usd(R.anticipo)}).`;
 const alcance = '<p>Recibes la documentación necesaria para cargar el proyecto en el municipio. No incluye el estudio de suelos ni el trámite municipal. Los planos y las actas de responsabilidad van firmados por el técnico asistente responsable.</p>';
 /* Tarifa normal tachada, descuento y precio de ahora. */
-const oferta = (antes, desc, ahora) => `<s><i class="solo-voz">Antes </i>${antes}</s> <em>−${desc} %</em> <b>${ahora}</b>`;
-const porM2 = id => { const todo = id === 'flash', c = todo ? TODOS.reduce((s, i) => s + PLANOS[i][1], 0) : PLANOS[id]?.[1], d = todo ? DESC_TODO : DESC_WEB; return c ? oferta(usd(c), d, `Ahora ${usd(c * (100 - d) / 100)} por m²`) : ''; };   // para la portada
+const oferta = (antes, desc, ahora) => !desc ? `<b>${ahora}</b>` : `<s><i class="solo-voz">Antes </i>${antes}</s> <em>−${desc} %</em> <b>${ahora}</b>`;
+const porM2 = id => { const todo = id === 'flash', c = todo ? TODOS.reduce((s, i) => s + T[i][0], 0) : TODOS.includes(id) ? T[id][0] : 0, d = todo ? T.todo : T[id]?.[1]; return c ? oferta(usd(c), d, `${d ? 'Ahora ' : ''}${usd(c * (100 - d) / 100)} por m²`) : ''; };   // para la portada
 /* Lo mismo que cuentaProyecto en Proyectos.gs: la tarifa de interés social vale hasta 60 m². tarifa en centavos. */
-const deProyecto = (area, planos, tarifa) => { const R = calcula(area, planos ? planos.split(/[\s,]+/) : TODOS); if (!R || !(tarifa > 0 && R.area <= VIS.max)) return R; const iva = Math.round(tarifa * IVA / 100); return { ...R, sub: tarifa, iva, total: tarifa + iva }; };
-const cuentaArticulo = () => { const iva = Math.round(ARTICULO * IVA / 100), total = ARTICULO + iva, anticipo = Math.ceil(total / 2); return { articulo: true, sub: ARTICULO, iva, total, anticipo, saldo: total - anticipo }; };
+const deProyecto = (area, planos, tarifa, X) => { const R = calcula(area, planos ? planos.split(/[\s,]+/) : TODOS, false, sirve(X) ? X : T); if (!R || !(tarifa > 0 && R.area <= VIS.max)) return R; const iva = Math.round(tarifa * IVA / 100); return { ...R, sub: tarifa, iva, total: tarifa + iva }; };
+const cuentaArticulo = () => { const iva = Math.round(T.art * IVA / 100), total = T.art + iva, anticipo = Math.ceil(total / 2); return { articulo: true, sub: T.art, iva, total, anticipo, saldo: total - anticipo }; };
 const esc = t => String(t).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const fichaHtml = t => String(t).split(' | ').map(l => { const i = l.indexOf(': '); return i > 0 && i < 12 ? `<p><b>${esc(l.slice(0, i))}:</b> ${esc(l.slice(i + 2))}</p>` : `<p>${esc(l)}</p>`; }).join('');   // «Área: … | Tema: … | Datos: …»
 /* ---------- Transferencia: datos de la cuenta, comprobante y aviso al asesor ---------- */
@@ -59,7 +63,17 @@ function transferencia(caja, r, lineas = []) {                 // r: { codigo, v
   });
   if (!r.quieto) caja.scrollIntoView({ block: 'start', behavior: 'smooth' });
 }
-window.PRECIOS = { transferencia, fichaHtml, MARGEN, rango, deProyecto, calcula, texto, usd, suelos, porM2, oferta, DESC_WEB, DESC_TODO, TODOS, PLANOS, VIS, IVA };
+const corto = c => usd(c).replace(/,00$/, '');
+/* Los precios escritos en la página llevan data-tarifa: arq, estr, elec, hidro, flash, social o art. */
+const pintaTarifas = () => document.querySelectorAll('[data-tarifa]').forEach(e => { const k = e.dataset.tarifa, h = k === 'social' || k === 'art' ? `${corto(T[k])} + IVA` : porM2(k); if (h && e.innerHTML !== h) e.innerHTML = h; });
+let avisado; const listo = new Promise(r => { avisado = r; });
+const traeTarifas = async () => {
+  const r = await window.AGIL.pide({ action: 'verProyecto', tarifas: true }, 15000);
+  if (r.status === 'ok' && sirve(r.tarifas)) { const cambia = JSON.stringify(r.tarifas) !== JSON.stringify(T); T = r.tarifas; try { localStorage.setItem('agilmente_tarifas', JSON.stringify(T)); } catch (e) {} if (cambia) { pintaTarifas(); document.dispatchEvent(new Event('tarifas')); } }
+  avisado();
+};
+addEventListener('DOMContentLoaded', () => { pintaTarifas(); if (document.querySelector('[data-tarifa],#cotiza,#cobro')) traeTarifas(); else avisado(); });
+window.PRECIOS = { transferencia, fichaHtml, MARGEN, rango, deProyecto, calcula, texto, usd, corto, suelos, porM2, oferta, listo, TODOS, PLANOS, VIS, IVA, get T() { return T; } };
 
 const $ = s => document.querySelector(s);
 
@@ -180,6 +194,6 @@ if (pago) {
       history.replaceState(null, '', 'pago.html'); dice('Paga tu anticipo', '<p class="aviso-pago">El pago no se completó y no se cobró nada. Puedes intentarlo otra vez.</p>'); muestraPedido();
     } else dice('No pudimos confirmar tu pago', `<p>No vuelvas a pagar todavía. Escríbenos con este código y lo revisamos: <b>${seguro}</b></p>${wa(`Hola ÁGILMENTE, no se confirmó mi pago. Código: ${seguro}`)}`);
   };
-  addEventListener('DOMContentLoaded', () => { codigo ? confirma() : muestraPedido(); });
+  addEventListener('DOMContentLoaded', async () => { if (codigo) return confirma(); const tit = $('#tituloPago'), antes = tit.textContent; tit.textContent = 'Calculando tu valor'; await PRECIOS.listo; tit.textContent = antes; muestraPedido(); });
 }
 }

@@ -6,7 +6,7 @@ const forma = $('#ficha'), canton = $('#a_canton'), boton = $('#ubicar'), dice =
 const m2 = v => v.toLocaleString('es-EC', { maximumFractionDigits: 0 }), limpio = v => v.replace(/[<>|]/g, '').replace(/\s+/g, ' ').trim(), una = n => $(`[name="${n}"]:checked`, forma)?.value || '';
 const INTRO = {
   especial: 'Para obras que no entran en el diseñador. Marca lo que necesitas, mira el área estimada y empieza con el anticipo. El precio final lo acuerdas con tu asesor, según el área.',
-  social: 'Vivienda de hasta 60 m², de una planta y sin losas, por $300 + IVA. Empiezas con el 50 % y tu asesor define la casa contigo.'
+  get social() { return `Vivienda de hasta 60 m², de una planta y sin losas, por ${PRECIOS.corto(V.precio)} + IVA. Empiezas con el 50 % y tu asesor define la casa contigo.`; }
 };
 const NOMBRE = { social: ['sala, comedor y cocina', 'juegos de sala, comedor y cocina'], dormitorio: ['dormitorio', 'dormitorios'], bano: ['baño', 'baños'], lavanderia: ['lavandería', 'lavanderías'], local: ['local', 'locales'], garaje: ['garaje', 'garajes'] }, TOPE = { social: 6, dormitorio: 12, bano: 12, lavanderia: 4, local: 6, garaje: 4 };
 let datos = null, diseno = '', E = null, turno = 0, reloj;                 // E: { area, boceto } o { area } si la escribió la persona
